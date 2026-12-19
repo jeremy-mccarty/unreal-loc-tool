@@ -75,3 +75,21 @@ def test_non_recursive_flat(samples_copy, tmp_path):
     r = convert_batch(samples_copy, output_dir=tmp_path / "o", recursive=False)
     assert r["converted"] == 2
     assert sorted(p.name for p in (tmp_path / "o").iterdir()) == ["sample.csv", "sample.po"]
+
+
+def test_progress_called_per_file(samples_copy, tmp_path):
+    calls = []
+    convert_batch(samples_copy, output_dir=tmp_path / "o", progress=lambda i, n, r: calls.append((i, n, r["ok"])))
+    assert [(i, n) for i, n, _ in calls] == [(i, 8) for i in range(1, 9)]
+
+
+def test_progress_stop(samples_copy, tmp_path):
+    out = tmp_path / "o"
+    r = convert_batch(samples_copy, output_dir=out, progress=lambda i, n, res: i < 2)
+    assert r["converted"] == 2 and r["stopped"] and r["skipped"] == 6
+    assert len([p for p in out.rglob("*") if p.is_file()]) == 2
+
+
+def test_progress_absent_no_extra_keys(samples_copy, tmp_path):
+    r = convert_batch(samples_copy, output_dir=tmp_path / "o")
+    assert "stopped" not in r and "skipped" not in r

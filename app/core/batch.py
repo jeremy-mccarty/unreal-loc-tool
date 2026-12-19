@@ -6,7 +6,7 @@ from app.core.scan import scan_folder
 
 
 def convert_batch(folder, output_dir=None, recursive=True, direction="auto", targets=None,
-                  project_name="Unreal Project", now=None) -> dict:
+                  project_name="Unreal Project", now=None, progress=None) -> dict:
     scan = scan_folder(folder, recursive)
     items = scan["files"]
     if targets is not None:
@@ -36,7 +36,8 @@ def convert_batch(folder, output_dir=None, recursive=True, direction="auto", tar
     inputs = {str(s.resolve()) for s, _ in plan}
     planned_out = set()
     results, converted, failed = [], 0, 0
-    for src, out in plan:
+    stopped = False
+    for i, (src, out) in enumerate(plan, 1):
         res = {"input": str(src), "output": str(out)}
         key = str(out.resolve())
         if key in inputs or key in planned_out:
@@ -56,4 +57,10 @@ def convert_batch(folder, output_dir=None, recursive=True, direction="auto", tar
         else:
             failed += 1
         results.append(res)
-    return {"folder": str(folder), "converted": converted, "failed": failed, "files": results}
+        if progress and progress(i, len(plan), res) is False:
+            stopped = i < len(plan)
+            break
+    out = {"folder": str(folder), "converted": converted, "failed": failed, "files": results}
+    if stopped:
+        out.update(stopped=True, skipped=len(plan) - len(results))
+    return out

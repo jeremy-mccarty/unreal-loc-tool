@@ -1,4 +1,6 @@
 """Registry commands: thin wrappers over app.core. Every path param has ~ expanded."""
+import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 from app.agent import registry
@@ -8,6 +10,19 @@ from app.core import (convert_batch, convert_file, diff_preview, read_rows, scan
 PATH = {"type": "string", "description": "File or folder path (~ is expanded)"}
 OUT = {"type": "string", "description": "Output folder (default: beside the input)"}
 PROJECT = {"type": "string", "description": "Project name for the PO header (CSV to PO only; default 'Unreal Project')"}
+
+
+_hooks = threading.local()
+
+
+@contextmanager
+def batch_progress(cb):
+    """Make convert.batch (on this thread) call cb(i, total, result) after each file; cb returning False stops the run."""
+    _hooks.progress = cb
+    try:
+        yield
+    finally:
+        _hooks.progress = None
 
 
 def _p(path):
@@ -29,7 +44,8 @@ def convert_file_cmd(input, output_dir=None, project_name="Unreal Project"):
           "project_name": PROJECT}, ["folder"])
 def convert_batch_cmd(folder, output_dir=None, recursive=True, direction="auto", targets=None, project_name="Unreal Project"):
     return convert_batch(_p(folder), _p(output_dir), recursive, direction,
-                         None if targets is None else [_p(t) for t in targets], project_name)
+                         None if targets is None else [_p(t) for t in targets], project_name,
+                         progress=getattr(_hooks, "progress", None))
 
 
 @command("scan.folder", "List the .csv and .po files in a folder (read-only).",

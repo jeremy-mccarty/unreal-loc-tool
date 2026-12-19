@@ -75,3 +75,13 @@ def test_tilde_expansion(monkeypatch, tmp_path):
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     r = run("convert.file", {"input": "~/x.csv", "output_dir": "~/out"})
     assert (tmp_path / "out" / "x.po").is_file() and not re.search("~", r["output"])
+
+
+def test_batch_progress_hook(samples_copy, tmp_path):
+    from app.agent.commands import batch_progress
+    seen = []
+    with batch_progress(lambda i, n, r: seen.append(i)):
+        registry.run("convert.batch", {"folder": str(samples_copy), "output_dir": str(tmp_path / "o")})
+    assert seen == list(range(1, 9))
+    registry.run("convert.batch", {"folder": str(samples_copy), "output_dir": str(tmp_path / "o2")})
+    assert seen == list(range(1, 9))
