@@ -10,7 +10,7 @@ CHIPS = [("all", "All"), ("csv_po", "CSV → PO"), ("po_csv", "PO → CSV"), ("a
 
 
 def _link(text, key):
-    color = _theme.load_theme().get("link")   # rich-text anchors ignore QSS color and the palette under a stylesheet
+    color = _theme.load_theme().get("link")   # rich-text anchors ignore both QSS colour and palette here
     lbl = QLabel(f'<a href="{key}" style="color:{color}; text-decoration:none">{text}</a>')
     lbl.setProperty("link", True)
     lbl.setTextInteractionFlags(Qt.TextBrowserInteraction)

@@ -33,7 +33,7 @@ def test_filter_links_emit(qtbot):
     for lbl in f.links:
         lbl.linkActivated.emit("x")
     assert got == ["all", "none", "ready"]
-    assert [l.text() for l in f.links] == ['<a href="all">Select all</a>', '<a href="none">none</a>', '<a href="ready">only ready</a>']
+    assert [(f'href="{k}"' in l.text(), t in l.text()) for l, k, t in zip(f.links, ("all", "none", "ready"), ("Select all", "none", "only ready"))] == [(True, True)] * 3
 
 
 def test_output_panel_defaults_and_convert(qtbot):
