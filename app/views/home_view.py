@@ -5,7 +5,8 @@ import app.unreal_loc_tool as ult
 from app.widgets.target_frame import TargetFrame
 from app.widgets.log_frame import LogFrame
 from app.ui.layout import form_row
-
+import tkinter.font as tkfont
+from app.styles import FONTS
 
 class HomeView(ttk.Frame):
 
@@ -23,7 +24,7 @@ class HomeView(ttk.Frame):
         ttk.Label(
             self,
             text="Unreal Localization Tool",
-            font=("Segoe UI", 20),
+            font=FONTS['title'],
             anchor="w",
             wraplength=600,
         ).grid(row=self.ROW_TITLE, column=0, columnspan=3, sticky="ew", pady=self.SHORT)
@@ -32,6 +33,14 @@ class HomeView(ttk.Frame):
         self.file_path = tk.StringVar()
         self.folder_path = tk.StringVar()
         self.targets = []
+
+        default_font_args = {'family': FONTS['default'][0], 'size': FONTS['default'][1]}
+        if len(FONTS['default']) > 2:
+            default_font_args['weight'] = FONTS['default'][2]
+        default_font = tkfont.Font(**default_font_args)
+        style = ttk.Style()
+        style.configure('TButton', font=default_font)
+        style.configure('TEntry', font=default_font)
 
         # ---------------- File Input Row ----------------
         file_entry = ttk.Entry(self, textvariable=self.file_path)
@@ -46,12 +55,10 @@ class HomeView(ttk.Frame):
         convert_row.grid_columnconfigure(0, weight=1)
         convert_row.grid_columnconfigure(1, weight=1)
 
-        ttk.Button(convert_row, text="Convert CSV → PO", command=self.convert).grid(
-            row=0, column=0, sticky="ew", padx=5
-        )
-        ttk.Button(
-            convert_row, text="Convert PO → CSV", command=lambda: self.convert(False)
-        ).grid(row=0, column=1, sticky="ew", padx=5)
+        btn_csv2po = ttk.Button(convert_row, text="Convert CSV → PO", command=self.convert)
+        btn_csv2po.grid(row=0, column=0, sticky="ew", padx=5)
+        btn_po2csv = ttk.Button(convert_row, text="Convert PO → CSV", command=lambda: self.convert(False))
+        btn_po2csv.grid(row=0, column=1, sticky="ew", padx=5)
 
         # ---------------- Folder Input Row ----------------
         folder_entry = ttk.Entry(self, textvariable=self.folder_path)
@@ -59,9 +66,8 @@ class HomeView(ttk.Frame):
         form_row(self, self.ROW_FOLDER, "Folder Path", folder_entry, folder_btn)
 
         # ---------------- Batch Convert ----------------
-        ttk.Button(
-            self, text="Batch Convert Folder", command=self.batch_convert
-        ).grid(row=self.ROW_BATCH, column=0, columnspan=3, sticky="ew", pady=self.TALL)
+        btn_batch = ttk.Button(self, text="Batch Convert Folder", command=self.batch_convert)
+        btn_batch.grid(row=self.ROW_BATCH, column=0, columnspan=3, sticky="ew", pady=self.TALL)
 
         # ---------------- Target Frame ----------------
         self.target_frame = TargetFrame(self)
