@@ -46,3 +46,12 @@ def test_run_plan_pass_and_fail():
     fails = run_plan(s, plan)
     assert len(fails) == 5  # n, rows.0 (IndexError), ok, error.code (missing), step 3 ok
     assert "p step 1 a.b: n expected 3, got 4" in fails[0]
+
+
+def test_session_placeholders():
+    from app.agent.plans import Session, gui_session
+    s = Session("x", ["a", "{control_file}", "{dir}/y"], {"E": "{dir}/cfg"})
+    assert s.argv == ["a", str(s.control_file), f"{s.dir}/y"] and s.env == {"E": f"{s.dir}/cfg"}
+    g = gui_session("g")
+    assert "app.main" in g.argv and str(g.control_file) in g.argv and g.env["QT_QPA_PLATFORM"] == "offscreen"
+    assert Session("d").argv[-2:] == ["--control-file", str(Session("d").control_file)]

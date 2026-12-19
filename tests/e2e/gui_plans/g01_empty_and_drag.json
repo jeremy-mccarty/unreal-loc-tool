@@ -1,0 +1,60 @@
+{
+ "name": "g01_empty_and_drag",
+ "description": "Empty state and dropzone drag feedback.",
+ "steps": [
+  {
+   "cmd": "ui.state",
+   "expect": {
+    "phase": "empty",
+    "summary": "Nothing to convert",
+    "convert.enabled": false
+   }
+  },
+  {
+   "cmd": "ui.drag",
+   "params": {
+    "paths": [
+     "$ROOT/README.md"
+    ],
+    "action": "enter"
+   }
+  },
+  {
+   "cmd": "ui.state",
+   "expect": {
+    "dropzone.state": "bad"
+   }
+  },
+  {
+   "cmd": "ui.drag",
+   "params": {
+    "paths": [
+     "$ROOT/README.md"
+    ],
+    "action": "leave"
+   }
+  },
+  {
+   "cmd": "ui.state",
+   "expect": {
+    "dropzone.state": "idle"
+   }
+  },
+  {
+   "cmd": "ui.drag",
+   "params": {
+    "paths": [
+     "$ROOT/samples"
+    ],
+    "action": "enter"
+   }
+  },
+  {
+   "cmd": "ui.state",
+   "expect": {
+    "dropzone.state": "over",
+    "dropzone.sub": "Release to scan this folder"
+   }
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+{"name": "g05_chrome", "description": "Docks, zoom, layout reset, screenshot.", "steps": [
+  {"cmd": "ui.action", "params": {"name": "view_problems"}},
+  {"cmd": "ui.state", "expect": {"docks.problems": false}},
+  {"cmd": "ui.action", "params": {"name": "view_problems"}},
+  {"cmd": "ui.state", "expect": {"docks.problems": true}},
+  {"cmd": "ui.action", "params": {"name": "zoom_in"}},
+  {"cmd": "ui.state", "expect": {"zoom": 11}},
+  {"cmd": "ui.action", "params": {"name": "zoom_reset"}},
+  {"cmd": "ui.state", "expect": {"zoom": 10}},
+  {"cmd": "ui.action", "params": {"name": "reset_layout"}},
+  {"cmd": "ui.state", "expect": {"docks.output": true, "docks.details": true, "docks.problems": true}},
+  {"cmd": "ui.screenshot", "params": {"path": "$TMP/w.png"}}
+]}

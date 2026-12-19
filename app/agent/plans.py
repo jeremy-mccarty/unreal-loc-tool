@@ -3,6 +3,7 @@
 Plan: {"name", "description", "steps": [{"cmd": "scan.folder", "params": {...}, "expect": {"dotted.path": check}, "note": ""}]}
 `expect` is checked against the flattened reply: {"ok": true, **result} or {"ok": false, "error": {"code", "message"}}.
 """
+import os
 import re
 import shutil
 import subprocess
@@ -19,18 +20,21 @@ ROOT = Path(__file__).resolve().parents[2]
 class Session:
     """Context manager: launch `python -m app.cli serve`, talk to it over the control channel, stop it."""
 
-    def __init__(self, name="default"):
+    def __init__(self, name="default", argv=None, env=None):
         self.name = name
         self.dir = Path(tempfile.gettempdir()) / f"unreal-loc-tool-session-{name}"
         self.control_file = self.dir / "control.json"
+        sub = lambda v: v.replace("{control_file}", str(self.control_file)).replace("{dir}", str(self.dir))
+        self.argv = ([sys.executable, "-m", "app.cli", "serve", "--control-file", str(self.control_file)]
+                     if argv is None else [sub(a) for a in argv])
+        self.env = {k: sub(v) for k, v in (env or {}).items()}
         self.proc, self.conn = None, None
 
     def start(self, timeout=30):
         shutil.rmtree(self.dir, ignore_errors=True)  # fresh state every launch
         self.dir.mkdir(parents=True, mode=0o700)
         log = open(self.dir / "app.log", "wb")
-        self.proc = subprocess.Popen([sys.executable, "-m", "app.cli", "serve", "--control-file", str(self.control_file)],
-                                     cwd=ROOT, stdout=log, stderr=log)
+        self.proc = subprocess.Popen(self.argv, cwd=ROOT, stdout=log, stderr=log, env={**os.environ, **self.env})
         end = time.time() + timeout
         while time.time() < end:
             if self.proc.poll() is not None:
@@ -114,3 +118,8 @@ def run_plan(sess, plan, base=ROOT):
                 shown = got if not isinstance(got, str) or len(got) < 200 else got[:200] + "..."
                 fails.append(f"{plan['name']} step {n} {step['cmd']}: {path} expected {w!r}, got {shown!r}")
     return fails
+
+
+def gui_session(name) -> Session:
+    return Session(name, [sys.executable, "-m", "app.main", "--control", "--control-file", "{control_file}"],
+                   {"QT_QPA_PLATFORM": "offscreen", "ULT_CONFIG_DIR": "{dir}/cfg"})

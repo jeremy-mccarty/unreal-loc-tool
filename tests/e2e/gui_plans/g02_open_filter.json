@@ -1,0 +1,68 @@
+{
+ "name": "g02_open_filter",
+ "description": "Open samples, filter chips, select none.",
+ "steps": [
+  {
+   "cmd": "ui.open",
+   "params": {
+    "paths": [
+     "$ROOT/samples"
+    ]
+   },
+   "expect": {
+    "counts.files": 8
+   }
+  },
+  {
+   "cmd": "ui.filter",
+   "params": {
+    "chip": "csv_po"
+   }
+  },
+  {
+   "cmd": "ui.state",
+   "expect": {
+    "filter.visible": 5
+   }
+  },
+  {
+   "cmd": "ui.filter",
+   "params": {
+    "chip": "po_csv"
+   }
+  },
+  {
+   "cmd": "ui.state",
+   "expect": {
+    "filter.visible": 3
+   }
+  },
+  {
+   "cmd": "ui.filter",
+   "params": {
+    "chip": "all"
+   }
+  },
+  {
+   "cmd": "ui.state",
+   "expect": {
+    "status_right": {
+     "matches": "^8 files \\| 8 selected"
+    }
+   }
+  },
+  {
+   "cmd": "ui.select",
+   "params": {
+    "mode": "none"
+   }
+  },
+  {
+   "cmd": "ui.state",
+   "expect": {
+    "counts.selected": 0,
+    "convert.enabled": false
+   }
+  }
+ ]
+}

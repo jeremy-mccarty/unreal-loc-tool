@@ -1,0 +1,51 @@
+{
+ "name": "g04_problems",
+ "description": "Error files show in problems and are skipped.",
+ "steps": [
+  {
+   "cmd": "ui.open",
+   "params": {
+    "paths": [
+     "$ROOT/tests/fixtures/gui"
+    ]
+   },
+   "expect": {
+    "counts.errors": 2
+   }
+  },
+  {
+   "cmd": "ui.state",
+   "expect": {
+    "problems.1.message": {
+     "ne": ""
+    }
+   }
+  },
+  {
+   "cmd": "ui.state",
+   "expect": {
+    "files.0.status": {
+     "matches": "Missing column|duplicate"
+    }
+   }
+  },
+  {
+   "cmd": "ui.focus",
+   "params": {
+    "path": "dup.csv"
+   },
+   "expect": {
+    "issues": {
+     "ne": []
+    }
+   }
+  },
+  {
+   "cmd": "ui.convert",
+   "expect": {
+    "converted": 0,
+    "summary": "Nothing selected."
+   }
+  }
+ ]
+}
