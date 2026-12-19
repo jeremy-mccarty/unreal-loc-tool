@@ -1,0 +1,31 @@
+from pathlib import Path
+
+from app.core.csv_io import write_csv
+from app.core.errors import LocError
+from app.core.files import kind_of, read_any
+from app.core.po_io import write_po
+from app.core.validate import row_issues
+
+
+def output_path_for(input_path, output_dir=None):
+    """-> (Path, direction)"""
+    src = Path(input_path)
+    kind = kind_of(src)
+    base = Path(output_dir) if output_dir else src.parent
+    if kind == "csv":
+        return base / f"{src.stem}.po", "csv_to_po"
+    return base / f"{src.stem}.csv", "po_to_csv"
+
+
+def convert_file(input_path, output_dir=None, project_name="Unreal Project", now=None) -> dict:
+    kind, rows, read_warns = read_any(input_path)
+    errors, warnings = row_issues(rows)
+    if errors:
+        raise LocError(errors[0]["code"], errors[0]["message"])
+    out, direction = output_path_for(input_path, output_dir)
+    if kind == "csv":
+        write_po(out, rows, Path(input_path).stem, project_name, now)
+    else:
+        write_csv(out, rows)
+    return {"input": str(input_path), "output": str(out), "direction": direction,
+            "rows": len(rows), "warnings": read_warns + warnings}

@@ -1,0 +1,14 @@
+Namespace,Key,Source,Translation,SourceLocation
+,no_namespace,Plain,Simple,
+UI,"comma,key","Line1
+Line2","Ligne1
+Ligne2",/Game/UI/ST_UI.ST_UI
+UI,quote,"He said ""hi""","Il a dit ""salut""",
+UI,backslash,C:\temp\new,C:\temp\new,
+UI,literal_backslash_n,a\nb,a\nb,
+UI,tab_crlf,"a	b
+c",d	e,
+UI,unicode,日本語 é ü 🎮,Привет,/Game/My Folder/ST.ST
+UI,empty_translation,Untranslated,,
+UI,trailing_backslash,end\,end\,
+UI,braces,{0} of {1} %s,{0} / {1},
