@@ -10,6 +10,11 @@ if importlib.util.find_spec("PyInstaller") is None:
     subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", "pip"], check=True)
     subprocess.run([sys.executable, "-m", "pip", "install", "pyinstaller==6.19.0"], check=True)
 
+if importlib.util.find_spec("PySide6") is None:
+    print("PySide6 not found. Installing requirements-gui.txt...")
+    subprocess.run([sys.executable, "-m", "pip", "install", "-r",
+                    os.path.join(os.path.dirname(os.path.abspath(__file__)), "requirements-gui.txt")], check=True)
+
 # ---------------- Debug info ----------------
 print(f"Python executable: {sys.executable}")
 print(f"Python version: {sys.version}")
@@ -36,12 +41,23 @@ PYINSTALLER_ARGS = [
     "--noconfirm",
     "--onefile",
     f"--name={APP_NAME}",
-    "--paths", os.path.join(BASE_DIR, "app"),  # ensures package imports work
+    "--windowed",
+    "--paths", BASE_DIR,  # main.py imports app.*
+    "--add-data", f"{os.path.join(BASE_DIR, 'app', 'ui', 'themes')}{os.pathsep}app/ui/themes",
     ENTRY_POINT
 ]
 
 print("Building executable with PyInstaller...")
 subprocess.run(PYINSTALLER_ARGS, check=True)
+
+# ---------------- Smoke test the frozen binary ----------------
+import tempfile
+_exe = os.path.join(DIST_DIR, APP_NAME + (".exe" if sys.platform.startswith("win") else ""))
+_png = os.path.join(tempfile.mkdtemp(), "smoke.png")
+subprocess.run([_exe, "--screenshot", _png], check=True,
+               env={**os.environ, "QT_QPA_PLATFORM": "offscreen"}, timeout=120)
+assert os.path.exists(_png), "smoke screenshot not written"
+print("Smoke test OK")
 
 # ---------------- Copy artifacts to release folder ----------------
 if sys.platform.startswith("win"):
@@ -80,7 +96,7 @@ elif sys.platform.startswith("linux"):
 Name={APP_NAME}
 Exec={APP_NAME}
 Icon={APP_NAME}
-Terminal=true
+Terminal=false
 Type=Application
 Categories=Utility;
 """)

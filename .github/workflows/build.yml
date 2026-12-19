@@ -7,27 +7,7 @@ on:
 
 jobs:
   test:
-    name: Test on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v3
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v4
-        with:
-          python-version: 3.12
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
-
-      - name: Run tests
-        run: python -m pytest -q
+    uses: ./.github/workflows/test.yml
 
   build:
     name: Build on ${{ matrix.os }}
@@ -56,60 +36,22 @@ jobs:
         run: Remove-Item -Recurse -Force dist,build,release -ErrorAction SilentlyContinue
         shell: powershell
 
+      - name: Install Linux build libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfuse2
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pyinstaller==6.19.0
+          pip install -r requirements-gui.txt pyinstaller==6.19.0
 
-      - name: Create release folder
-        run: mkdir -p release
+      - name: Build (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: python build.py
 
-      # ---------------- Linux AppImage build ----------------
-      - name: Build Linux AppImage
-        if: runner.os == 'Linux'
-        run: |
-          pyinstaller --noconfirm --onefile --name UnrealLocTool app/main.py
-
-          # AppDir structure
-          mkdir -p AppDir/usr/bin
-          cp dist/UnrealLocTool AppDir/usr/bin/
-
-          mkdir -p AppDir/usr/share/applications
-          echo "[Desktop Entry]
-          Name=UnrealLocTool
-          Exec=UnrealLocTool
-          Icon=UnrealLocTool
-          Terminal=true
-          Type=Application
-          Categories=Utility;" > AppDir/usr/share/applications/UnrealLocTool.desktop
-
-          # Icon from repo
-          mkdir -p AppDir/usr/share/icons/hicolor/256x256/apps
-          cp assets/UnrealLocTool.png AppDir/usr/share/icons/hicolor/256x256/apps/
-
-          # Download linuxdeploy
-          wget https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
-          chmod +x linuxdeploy-x86_64.AppImage
-
-          # Build AppImage
-          ./linuxdeploy-x86_64.AppImage --appdir AppDir --output appimage
-          mv UnrealLocTool*.AppImage release/UnrealLocTool-linux.AppImage
-
-      # ---------------- Windows build ----------------
-      - name: Build Windows executable
+      - name: Build (Windows)
         if: runner.os == 'Windows'
-        run: |
-          pyinstaller --noconfirm --onefile --name UnrealLocTool app/main.py
-          copy dist\UnrealLocTool.exe release\UnrealLocTool-Windows.exe
-        shell: powershell
-
-      # ---------------- macOS build ----------------
-      - name: Build macOS executable
-        if: runner.os == 'macOS'
-        run: |
-          pyinstaller --noconfirm --onefile --name UnrealLocTool app/main.py
-          cp dist/UnrealLocTool release/UnrealLocTool-macOS
+        run: python build.py
 
       # ---------------- Upload artifact ----------------
       - name: Upload artifact
