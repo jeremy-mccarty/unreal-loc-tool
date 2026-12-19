@@ -19,7 +19,6 @@ Grab the latest build for your OS from the [Releases page](https://github.com/je
 - Correct escapes (quotes, backslashes, newlines, tabs) and multi-line strings; reads `.po` files that lack `#. Key:` comments.
 - Validate files (invalid or duplicate keys, untranslated rows) and preview a conversion as a diff before writing.
 - Dark, keyboard-friendly desktop app (PySide6): drag in files or a folder, filter with chips, review problems, convert, see the exact command it ran.
-- Preview a file's validation result and diff in the window before converting.
 - JSON command line, MCP server and a loopback control channel for scripts and agents.
 
 ## Usage
