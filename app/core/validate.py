@@ -1,6 +1,6 @@
 from app.core.errors import LocError
 from app.core.files import read_any
-from app.core.model import issue
+from app.core.model import has_unsafe_chars, issue
 
 
 def row_issues(rows):
@@ -9,7 +9,7 @@ def row_issues(rows):
     seen, dup_seen = set(), set()
     for r in rows:
         ident = r.ident()
-        bad = (r.key == "" or any(c in s for s in (r.namespace, r.key, r.location) for c in "\r\n")
+        bad = (r.key == "" or any(has_unsafe_chars(s) for s in (r.namespace, r.key, r.location))
                or "," in r.namespace)
         if bad:
             invalid.append(ident)
@@ -21,7 +21,7 @@ def row_issues(rows):
             untranslated.append(ident)
     errors, warnings = [], []
     if invalid:
-        errors.append(issue("invalid_key", "empty key, newline in namespace/key/location, or comma in namespace", invalid))
+        errors.append(issue("invalid_key", "empty key, control character or line break in namespace/key/location, or comma in namespace", invalid))
     if dups:
         errors.append(issue("duplicate_key", "duplicate Namespace,Key pairs", dups))
     if untranslated:

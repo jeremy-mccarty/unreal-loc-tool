@@ -6,7 +6,7 @@ import polib
 
 from app.core.errors import LocError
 from app.core.escape import po_escape
-from app.core.model import Row, issue
+from app.core.model import Row, has_unsafe_chars, issue
 
 _LOC = re.compile(r"^SourceLocation:\s*(.*)$")
 
@@ -18,7 +18,7 @@ _LINE_OK = re.compile(rf'^(?:#.*|(?:msgctxt|msgid|msgid_plural|msgstr(?:\[\d+\])
 def _check_syntax(path):
     """polib silently blanks malformed strings (e.g. an unterminated msgid); reject them."""
     text = Path(path).read_text(encoding="utf-8-sig")
-    for n, line in enumerate(text.splitlines(), 1):
+    for n, line in enumerate(text.split("\n"), 1):
         if line.strip() and not _LINE_OK.match(line.strip()):
             raise LocError("bad_format", f"{path}:{n}: malformed PO line: {line.strip()[:60]}")
 
@@ -64,6 +64,10 @@ def read_po(path):  # -> (rows, warnings)
 
 
 def render_po(rows, language, project_name="Unreal Project", now=None) -> str:
+    for r in rows:
+        if r.key == "" or "," in r.namespace or any(has_unsafe_chars(v) for v in (r.namespace, r.key, r.location)):
+            raise LocError("invalid_key", f"cannot write {r.ident()!r}: empty key, comma in namespace, "
+                           "or control character/line break in namespace/key/location")
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is not None:
         now = now.astimezone(timezone.utc)
@@ -81,7 +85,8 @@ def render_po(rows, language, project_name="Unreal Project", now=None) -> str:
 
 
 def write_po(path, rows, language, project_name="Unreal Project", now=None):
+    text = render_po(rows, language, project_name, now)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(render_po(rows, language, project_name, now))
+        f.write(text)

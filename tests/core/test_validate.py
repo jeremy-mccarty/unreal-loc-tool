@@ -66,3 +66,17 @@ def test_missing(tmp_path):
     with pytest.raises(LocError) as e:
         validate_file(tmp_path / "x.csv")
     assert e.value.code == "not_found"
+
+
+@pytest.mark.parametrize("bad", ["\u2028", "\u2029", "\x0b", "\x0c", "\x1c", "\x85", "\x00", "\x1b"])
+@pytest.mark.parametrize("field", ["namespace", "key", "location"])
+def test_control_chars_in_ident_fields_invalid(bad, field):
+    kw = {"namespace": "A", "key": "k", "location": "l"}
+    kw[field] += bad
+    errs, _ = row_issues([Row(kw["namespace"], kw["key"], "s", "t", kw["location"])])
+    assert codes(errs) == ["invalid_key"]
+
+
+def test_tab_in_key_allowed():
+    errs, _ = row_issues([Row("A", "k\tx", "s", "t")])
+    assert errs == []

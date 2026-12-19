@@ -105,3 +105,24 @@ def test_unterminated_msgid_is_rejected_not_silently_blanked(tmp_path):
     with pytest.raises(LocError) as e:
         read_po(p)
     assert e.value.code == "bad_format" and ":6:" in e.value.message
+
+
+def test_po_with_unicode_line_separator_in_string_reads(tmp_path):
+    from app.core.po_io import read_po
+    p = tmp_path / "u.po"
+    p.write_text('msgctxt "A,k"\nmsgid "a\u2028b\x0bc"\nmsgstr "x\x85y"\n', encoding="utf-8")
+    rows, _ = read_po(p)
+    assert rows[0].source == "a\u2028b\x0bc"
+
+
+def test_writer_rejects_unreadable_ident(tmp_path):
+    import pytest
+    from app.core.errors import LocError
+    from app.core.model import Row
+    from app.core.po_io import write_po
+    p = tmp_path / "w.po"
+    for r in (Row("A", "k\u2028", "s", "t"), Row("A\x0b", "k", "s", "t"), Row("A", "k", "s", "t", "l\x1c")):
+        with pytest.raises(LocError) as e:
+            write_po(p, [r], "fr")
+        assert e.value.code == "invalid_key"
+    assert not p.exists()
