@@ -5,6 +5,7 @@ All output is JSON on stdout; errors are JSON on stderr with a nonzero exit.
 import argparse
 import json
 import sys
+import threading
 from pathlib import Path
 
 from app.agent import registry
@@ -106,11 +107,37 @@ def cmd_mcp(a):
 
 
 def cmd_send(a):
-    return fail("failed", "not implemented")
+    from app.agent import client
+    try:
+        params = _load_params(a.params)
+        reply = client.call(a.command, params, conn=client.discover(a.control_file))
+    except (ConnectionError, ValueError) as exc:
+        return fail("no_app" if isinstance(exc, ConnectionError) else "bad_request", str(exc))
+    emit(reply)
+    return 0 if reply.get("ok") and not exit_code(reply.get("result")) else 1
+
+
+class Quitter:
+    """ctx for `serve`: app.quit sets the event shortly after the reply goes out."""
+
+    def __init__(self):
+        self.event = threading.Event()
+
+    def quit(self):
+        threading.Timer(0.2, self.event.set).start()
 
 
 def cmd_serve(a):
-    return fail("failed", "not implemented")
+    from app.agent.control import Control
+    ctx = Quitter()
+    ctl = Control(ctx, a.control_file).start()
+    print(json.dumps({"control_file": ctl.path, "port": ctl.server.server_address[1]}), flush=True)
+    try:
+        ctx.event.wait()
+    except KeyboardInterrupt:
+        pass
+    ctl.close()
+    return 0
 
 
 def build_parser():
