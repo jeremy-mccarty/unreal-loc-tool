@@ -1,5 +1,7 @@
 import pytest
 
+import app.ui.commands  # noqa: F401  (registers ui.*; needed by tests that reference them)
+
 
 @pytest.fixture(autouse=True)
 def _isolated_settings(tmp_path, monkeypatch):

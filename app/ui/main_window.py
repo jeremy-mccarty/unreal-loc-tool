@@ -118,6 +118,7 @@ class MainWindow(QMainWindow):
         self.progress = QProgressBar(); self.progress.setMaximumWidth(180); self.progress.setTextVisible(False); self.progress.hide()
         self.progress.setAccessibleName("Progress")
         self.statusBar().addPermanentWidget(self.progress)
+        self._confirm_override = None
         self.status_left, self._hint, self._dirty, self._transient = HINT_EMPTY, HINT_EMPTY, False, False
         self.statusBar().showMessage(HINT_EMPTY)
         self.statusBar().messageChanged.connect(self._status_cleared)
@@ -262,7 +263,8 @@ class MainWindow(QMainWindow):
         self._schedule_sync()
 
     def _on_need_confirm(self, n):
-        if confirm_replace(self, n):
+        ok = self._confirm_override if self._confirm_override is not None else confirm_replace(self, n)   # override: ui.convert
+        if ok:
             self.controller.convert(True)
 
     # ---- sync (coalesced; also callable directly)

@@ -4,11 +4,14 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDockWidget, QGridLayout
                                QPlainTextEdit, QPushButton, QRadioButton, QStackedLayout, QTabWidget, QToolButton, QTreeWidget,
                                QVBoxLayout, QWidget)
 
+from app.ui import theme as _theme
+
 CHIPS = [("all", "All"), ("csv_po", "CSV → PO"), ("po_csv", "PO → CSV"), ("attention", "Needs a look")]
 
 
 def _link(text, key):
-    lbl = QLabel(f'<a href="{key}">{text}</a>')
+    color = _theme.load_theme().get("link")   # rich-text anchors ignore QSS color and the palette under a stylesheet
+    lbl = QLabel(f'<a href="{key}" style="color:{color}; text-decoration:none">{text}</a>')
     lbl.setProperty("link", True)
     lbl.setTextInteractionFlags(Qt.TextBrowserInteraction)
     lbl.setFocusPolicy(Qt.StrongFocus)

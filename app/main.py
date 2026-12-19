@@ -15,11 +15,26 @@ def main(argv=None):
     except ImportError:
         print("The GUI needs PySide6: pip install -r requirements-gui.txt\nCLI only: python -m app.cli list", file=sys.stderr)
         return 2
+    import json
+
+    import app.ui.commands  # noqa: F401  (registers the ui.* commands)
     from app.ui.main_window import MainWindow
     app = QApplication.instance() or QApplication([sys.argv[0], *qt_args])
     win = MainWindow(); w, h = (int(x) for x in args.size.split("x")); win.resize(w, h); win.show()
-    # B-tasks add: --open handling, --control (Control + dispatcher), --screenshot after open + wait_idle
+    if args.open:
+        win.on_paths([args.open])
+        win.controller.wait_idle(60000)
+        win.sync()
+    if args.control:
+        from app.agent.control import Control
+        from app.ui.dispatch import MainThreadDispatcher
+        disp = MainThreadDispatcher()
+        ctl = Control(win, args.control_file, dispatch=disp).start()
+        print(json.dumps({"control_file": ctl.path}), flush=True)
+        app.aboutToQuit.connect(ctl.close)
     if args.screenshot:
+        win.controller.wait_idle(60000)
+        win.sync()
         app.processEvents()
         ok = win.grab().save(args.screenshot)
         return 0 if ok else 1

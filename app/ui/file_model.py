@@ -205,7 +205,7 @@ class FileModel(QStandardItemModel):
                     col = _tone_color(self.theme, tone)
                 elif i in (2,) or dim or e.state == "skipped":
                     col = QColor(self.theme.get("text.dim"))
-            c.setForeground(QBrush(col) if col else QBrush())
+            c.setData(QBrush(col) if col else None, Qt.ForegroundRole)   # None = theme default (an empty QBrush paints dark)
         mark = "checked" if e.checked else "unchecked"
         kind = {"ready": "ready", "done": "done"}.get(e.state)
         status = text if kind else {"warn": "warning: ", "error": "error: ", "failed": "error: "}.get(e.state, "") + text
