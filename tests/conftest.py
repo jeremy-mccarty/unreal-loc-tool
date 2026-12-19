@@ -1,3 +1,5 @@
+import importlib.util
+import os
 import shutil
 import subprocess
 import sys
@@ -5,7 +7,10 @@ from pathlib import Path
 
 import pytest
 
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
 ROOT = Path(__file__).parents[1]
+collect_ignore = [] if all(importlib.util.find_spec(m) for m in ("PySide6", "pytestqt")) else ["ui"]
 SAMPLES = ROOT / "samples"
 
 

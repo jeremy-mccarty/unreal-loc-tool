@@ -1,4 +1,3 @@
 -r requirements.txt
 pytest>=8
 pyinstaller==6.19.0
-# pytest-qt  # phase 3 (needs PySide6; pytest-qt errors at startup without a Qt binding, so do not add yet)
