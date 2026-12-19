@@ -103,7 +103,9 @@ def cmd_plan(a):
 
 
 def cmd_mcp(a):
-    return fail("failed", "not implemented")
+    from app.agent import mcp
+    mcp.serve(mcp.Backend(connect=a.connect, control_file=a.control_file))
+    return 0
 
 
 def cmd_send(a):
