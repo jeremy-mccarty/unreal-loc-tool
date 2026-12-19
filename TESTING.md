@@ -8,8 +8,9 @@ Run `python -m app.cli list` for the table, or `list --json` for schemas.
 |---|---|---|
 | Unit (in-process) | `venv/bin/python -m pytest -q -m "not e2e"` | core (CSV/PO/escapes/batch/diff), registry, commands, CLI, control channel, MCP |
 | End-to-end (real process) | `venv/bin/python -m pytest -q -m e2e` | JSON plans against a real `serve` process |
+| GUI | `QT_QPA_PLATFORM=offscreen venv/bin/python -m pytest -q tests/ui` and `-m e2e` (GUI plans) | widgets, controller, window, `ui.*` commands, GUI/registry parity, screenshot; GUI plans against a real GUI process |
 
-Phase 3 (GUI) adds widget tests. `venv/bin/python -m pytest -q` runs everything.
+`QT_QPA_PLATFORM=offscreen venv/bin/python -m pytest -q` runs everything. Without PySide6 installed, `tests/ui` is ignored.
 
 ## Headless CLI (agents: start here)
 
@@ -28,6 +29,16 @@ python -m app.cli serve [--control-file PATH]  /  send CMD [--params JSON] [--co
 Error shape: `{"ok": false, "error": {"code", "message"}}`. Codes: `unknown_command`, `invalid_params`, `not_found`, `bad_format`,
 `duplicate_key`, `invalid_key`, `failed`; control channel also `unauthorized`, `bad_request`; MCP also `no_app`; per-file in
 batch results `output_collision`. Warnings and errors inside results are issues: `{"code","message","count","keys":[<=10]}`.
+
+## GUI process
+
+`python -m app.main --control [--control-file P]` opens the window and the same control channel as `serve`. It prints JSON
+with the discovery path on stdout (`{"control_file": ...}`); protocol and security are as below. Every command runs on the Qt
+main thread. Other flags: `--open PATH` (open a folder or file at startup), `--screenshot PNG` (render the window and exit
+0 on success), `--size WxH` (default `1100x720`). `python -m app.cli list` shows no `ui.*` commands: they need a running GUI
+(reach them with `send` or a GUI plan).
+
+`ULT_CONFIG_DIR` points the saved settings (layout, recent folders) at a throwaway directory; tests and `gui_session` set it.
 
 ## Commands
 
@@ -70,6 +81,41 @@ A plan is a JSON file in `tests/e2e/plans/`: `{"name", "description", "steps": [
 (default `{"ok": true}`) maps a dotted path into the flattened reply (`{"ok": true, **result}` or `{"ok": false, "error": {...}}`)
 to a literal or one operator: `gte lte gt lt ne contains not_contains matches len`. `$ROOT` = repo root, `$TMP` = the session dir.
 Each plan runs against a fresh `serve` process. Plans never write into `$ROOT/samples`; use `output_dir` under `$TMP`.
+
+## GUI commands (`ui.*`)
+
+Only available over the control channel of a running GUI. `wait` (where listed) waits for scans, checks, diffs and runs to finish.
+
+| id | what it does |
+|---|---|
+| `ui.open` | open folders/files like a drop or the Open dialog (`paths`, `add`, `wait`) |
+| `ui.drop` | drop paths on the drop zone with the real handler (`paths`, `shift`, `wait`) |
+| `ui.drag` | preview a drag over the drop zone (enter) or end it (leave) |
+| `ui.select` | set which files are checked (`all`, `none`, `ready`, `paths`) |
+| `ui.check` | check or uncheck one file |
+| `ui.filter` | set the filter chip and/or filter text |
+| `ui.focus` | select a file row (Details and diff) |
+| `ui.output` | set the Output & Run options |
+| `ui.convert` | press Convert (nothing checked is not an error) |
+| `ui.stop` | press Stop during a run |
+| `ui.wait` | wait until the GUI is idle (`timeout_ms`) |
+| `ui.action` | trigger a menu action |
+| `ui.state` | everything visible in the window as JSON (read-only) |
+| `ui.screenshot` | render the window or a part to PNG (`path`, or base64) |
+
+## GUI plans
+
+Same plan format as above, in `tests/e2e/gui_plans/`, run against a real GUI process by `gui_session` (`app/agent/plans.py`,
+offscreen, throwaway `ULT_CONFIG_DIR`); `tests/e2e/test_gui_plans.py` runs them. GUI fixtures live in `tests/fixtures/gui`.
+
+Parity rule: `tests/ui/test_parity.py` fails if a registry command has neither a GUI path nor an entry in its `CLI_ONLY` list,
+and checks that the "Show as command" text equals what was sent. Add a GUI path (or a `CLI_ONLY` entry) with each new command.
+
+Regenerate the README screenshot:
+
+```bash
+QT_QPA_PLATFORM=offscreen venv/bin/python -m app.main --open samples --screenshot assets/screenshot.png --size 1100x720
+```
 
 ## Adding coverage
 

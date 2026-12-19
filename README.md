@@ -4,6 +4,8 @@ Convert CSV localization files to Unreal .po files and back. Desktop app for Lin
 
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/) [![Latest Release](https://img.shields.io/github/v/release/jeremy-mccarty/unreal-loc-tool?logo=github&label=Release&color=blue)](https://github.com/jeremy-mccarty/unreal-loc-tool/releases/latest) [![Build](https://github.com/jeremy-mccarty/unreal-loc-tool/actions/workflows/build.yml/badge.svg)](https://github.com/jeremy-mccarty/unreal-loc-tool/actions/workflows/build.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
+![Unreal Localization Tool screenshot](assets/screenshot.png)
+
 ## Download
 
 Grab the latest build for your OS from the [Releases page](https://github.com/jeremy-mccarty/unreal-loc-tool/releases/latest): Linux, Windows or macOS. No Python needed.
@@ -16,23 +18,20 @@ Grab the latest build for your OS from the [Releases page](https://github.com/je
 - Detects the language from the file name.
 - Correct escapes (quotes, backslashes, newlines, tabs) and multi-line strings; reads `.po` files that lack `#. Key:` comments.
 - Validate files (invalid or duplicate keys, untranslated rows) and preview a conversion as a diff before writing.
-- JSON command line and MCP server for scripts and agents.
-- Light and dark themes. Built with Tkinter and sv_ttk.
+- Dark, keyboard-friendly desktop app (PySide6): drag in files or a folder, filter with chips, review problems, convert, see the exact command it ran.
+- Preview a file's validation result and diff in the window before converting.
+- JSON command line, MCP server and a loopback control channel for scripts and agents.
 
 ## Usage
 
-**One file**
+**Desktop app**
 
-1. Click **Select CSV File** or **Select PO File**.
-2. Choose the output folder or file.
-3. Click **Convert**.
-
-**A folder**
-
-1. Select a folder of CSV or PO files.
-2. Subfolders are processed too.
-
-Check the **Output Log** for messages or errors.
+1. Drop files or a folder onto the window, or use the Open actions in the File menu. Hold **Shift** while dropping to add to the current list instead of replacing it.
+2. Check or uncheck files in the list. The filter chips and filter box narrow the list.
+3. Select a row to see its details and the diff against the existing output.
+4. Problems (invalid or duplicate keys, untranslated rows) show in the Problems dock.
+5. Choose the output folder, then click **Convert**. Click **Stop** to end a run early.
+6. **Show as command** (Ctrl+Shift+C copies it) displays the exact CLI command for the current selection.
 
 **From the command line**
 
@@ -52,16 +51,22 @@ git clone https://github.com/jeremy-mccarty/unreal-loc-tool.git
 cd unreal-loc-tool
 python -m venv venv
 source venv/bin/activate        # Windows (PowerShell): .\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python app/main.py
+pip install -r requirements-gui.txt
+python -m app.main
 ```
+
+CLI/agents only (no Qt): `pip install -r requirements.txt`, then `python -m app.cli ...`.
+
+On Linux, if Qt reports that the xcb platform plugin cannot load, install `libxcb-cursor0` (`sudo apt install libxcb-cursor0`).
 
 ## Test
 
 ```bash
-pip install -r requirements-dev.txt
-python -m pytest -q
+pip install -r requirements-gui-dev.txt   # GUI + core tests (GUI tests run offscreen)
+QT_QPA_PLATFORM=offscreen python -m pytest -q
 ```
+
+Core only (no Qt): `pip install -r requirements-dev.txt`; `tests/ui` is then skipped.
 
 End-to-end plans that drive a real process (also usable by agents): see [TESTING.md](TESTING.md).
 
@@ -88,10 +93,11 @@ Details, the control protocol and its security notes, and the JSON test plans: [
 
 ## Build
 
-Make a standalone executable with PyInstaller. The result lands in `dist/`.
+Make a standalone executable with PyInstaller. `build.py` runs it, smoke-tests the result, and puts the artifact in `release/` (an AppImage on Linux, which needs network access to fetch linuxdeploy).
 
 ```bash
-pyinstaller --noconfirm --onefile --name UnrealLocTool app/main.py
+pip install -r requirements-gui.txt
+python build.py
 ```
 
 Pushing a version tag such as `v1.0.0` makes GitHub Actions build Windows, macOS and Linux executables and attach them to a new release.
