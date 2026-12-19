@@ -178,7 +178,7 @@ class ProblemsPanel(QDockWidget):
         self.tabs = QTabWidget(); self.tabs.setAccessibleName("Problems tabs")
         holder = QWidget(); st = QStackedLayout(holder)
         self.empty_label = QLabel(self.EMPTY); self.empty_label.setAlignment(Qt.AlignCenter); self.empty_label.setProperty("dim", True)
-        self.tree = QTreeWidget(); self.tree.setColumnCount(3); self.tree.setHeaderLabels(["", "File", "Message"])
+        self.tree = QTreeWidget(); self.tree.setColumnCount(4); self.tree.setHeaderLabels(["", "File", "Message", ""])
         self.tree.setRootIsDecorated(False); self.tree.setAccessibleName("Problems")
         st.addWidget(self.empty_label); st.addWidget(self.tree); self._stack = st
         self.log = QTreeWidget(); self.log.setColumnCount(3); self.log.setHeaderLabels(["", "File", "Result"])

@@ -124,12 +124,16 @@ class FileModel(QStandardItemModel):
     def __init__(self, theme=None, parent=None):
         super().__init__(0, len(COLS), parent)
         self.setHorizontalHeaderLabels(COLS)
-        self.theme, self.overwrite = theme, False
+        self.theme, self.overwrite, self.locked = theme, False, False   # locked: no check toggling (during a run)
         self.entries: dict = {}
         self.items: dict = {}       # path -> col0 item
         self._folders: dict = {}    # rel dir -> col0 item
         self._busy = False
         self.itemChanged.connect(self._on_item_changed)
+
+    def flags(self, index):
+        f = super().flags(index)
+        return f & ~Qt.ItemIsUserCheckable if self.locked else f
 
     # ---- structure
     def _folder(self, rel_dir):
@@ -288,7 +292,7 @@ class FileFilterProxy(QSortFilterProxyModel):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.chip, self.text = "all", ""
-        self.setRecursiveFilteringEnabled(False)
+        self.setRecursiveFilteringEnabled(True)   # re-check ancestors when rows arrive later
 
     def set_chip(self, chip):
         self.chip = chip

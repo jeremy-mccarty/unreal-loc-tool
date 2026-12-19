@@ -71,7 +71,7 @@ def test_details_and_problems_empty(qtbot):
     p = styled(qtbot, ProblemsPanel())
     assert p.empty_label.text() == "No problems."
     assert [p.tabs.tabText(i) for i in range(p.tabs.count())] == ["Problems", "Run log"]
-    assert p.tree.columnCount() == 3
+    assert p.tree.columnCount() == 4
 
 
 @pytest.mark.parametrize("cls", [FilterBar, OutputRunPanel, DetailsPanel, ProblemsPanel])

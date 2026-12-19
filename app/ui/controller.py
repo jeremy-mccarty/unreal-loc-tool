@@ -207,6 +207,17 @@ class Controller(QObject):
             workers.call_async("validate.file", {"path": e.path}, lambda r, err, e=e: self._validated(e, r, err))
         self.changed.emit()
 
+    def recheck(self, entry):
+        """Row menu Re-check: validate this file again."""
+        if self.phase == "converting" or entry.path not in self.model.entries:
+            return
+        entry.state, entry.diff = "pending", None
+        self._diffs = {k: v for k, v in self._diffs.items() if k[0] != entry.path}
+        self.model.refresh(entry)
+        self._bump(1)
+        workers.call_async("validate.file", {"path": entry.path}, lambda r, err: self._validated(entry, r, err))
+        self.changed.emit()
+
     def _validated(self, e, result, error):
         if error is not None:
             e.errors = [{"code": "bad_format", "message": error.message, "count": 0, "keys": []}]
@@ -219,6 +230,9 @@ class Controller(QObject):
         self.refresh_outputs(e)
         self.model.refresh(e)
         self._bump(-1)
+        if self.focus is e:
+            self.request_diff(e)
+            self.focusChanged.emit(e)
         self._maybe_loaded()
         self.changed.emit()
 
@@ -254,9 +268,9 @@ class Controller(QObject):
             if entry is None:
                 self.model.refresh(e)
 
-    def convert_requests(self) -> list:
+    def convert_requests(self, entries=None) -> list:
         o = self.options
-        picked = [e for e in self.model.checked_entries()
+        picked = [e for e in (self.model.checked_entries() if entries is None else entries)
                   if not (o.skip_errors and e.state == "error") and (o.overwrite or not e.output_exists)]
         picked.sort(key=lambda e: e.rel)
         roots: dict = {}
@@ -275,6 +289,11 @@ class Controller(QObject):
 
     def command_text(self) -> str:
         return "\n".join(render_command(c, a) for c, a in self.convert_requests())
+
+    def file_command(self, entry) -> str:
+        """Command text for converting just this file (options ignored except output location)."""
+        d = self.output_dir_for(entry)
+        return render_command("convert.file", {"input": entry.path, **({"output_dir": d} if d else {})})
 
     # ---- selection / focus
     def select_all(self):
@@ -296,23 +315,29 @@ class Controller(QObject):
         self.focusChanged.emit(self.focus)
 
     # ---- run / stop
-    def convert(self, confirmed=False) -> bool:
+    def convert(self, confirmed=False, only=None) -> bool:
+        """only: convert just this entry (row menu); otherwise every checked entry."""
         if self.phase == "converting":
             return False
-        reqs = self.convert_requests()
+        reqs = self.convert_requests([only] if only is not None else None)
         if not reqs:
-            self.message.emit("Nothing selected.", 4000)
+            if self.model.checked_entries() or only is not None:
+                self.message.emit("Outputs already exist. Turn on Overwrite existing files to replace them.", 5000)
+            else:
+                self.message.emit("Nothing selected.", 4000)
             return False
         o = self.options
         if o.output_mode == "folder" and not o.output_dir:
             self.message.emit("Choose an output folder first.", 4000)
             return False
         if o.overwrite and not confirmed:
-            n = sum(e.output_exists for e in self.model.checked_entries() if not (o.skip_errors and e.state == "error"))
+            pool = [only] if only is not None else self.model.checked_entries()
+            n = sum(e.output_exists for e in pool if not (o.skip_errors and e.state == "error"))
             if n:
                 self.needConfirm.emit(n)
                 return False
         self.phase, self._run_active = "converting", True
+        self.model.locked = True
         self.banner, self.log, self._results, self.last_summary = "", [], [], ""
         self._run_total = sum(len(a.get("targets", [None])) for _, a in reqs)
         self._stop.clear()
@@ -360,6 +385,7 @@ class Controller(QObject):
 
     def _run_finished(self, stopped):
         self.phase, self._run_active = "done", False
+        self.model.locked = False
         self.last_summary = run_summary(self._results) + (" Stopped." if stopped else "")
         self._diffs.clear()
         self.refresh_outputs()

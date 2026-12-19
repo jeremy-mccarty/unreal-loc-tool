@@ -41,6 +41,7 @@ class DropZone(QFrame):
     pathsDropped = Signal(list, bool)       # paths, add (Shift held)
     folderRequested = Signal()
     fileRequested = Signal()
+    lastRequested = Signal()       # "Last folder" link clicked
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -52,7 +53,7 @@ class DropZone(QFrame):
         self.path.setProperty("mono", True); self.path.setProperty("dim", True)
         self.last.setProperty("link", True); self.last.setProperty("mono", True); self.last.hide()
         self.last.setTextInteractionFlags(Qt.LinksAccessibleByMouse | Qt.LinksAccessibleByKeyboard)
-        self.last.linkActivated.connect(lambda _l: self.folderRequested.emit())
+        self.last.linkActivated.connect(lambda _l: self.lastRequested.emit())
         self.btn_folder, self.btn_file = QPushButton("Open Folder…"), QPushButton("Open File…")
         self.btn_folder.setProperty("primary", True)
         self.btn_folder.clicked.connect(self.folderRequested); self.btn_file.clicked.connect(self.fileRequested)
