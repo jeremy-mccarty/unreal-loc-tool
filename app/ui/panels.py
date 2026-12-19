@@ -61,7 +61,7 @@ class OutputRunPanel(QDockWidget):
     copyCommand = Signal()
 
     def __init__(self, parent=None):
-        super().__init__("Output & Run", parent)
+        super().__init__("Output && Run", parent)  # && renders as one &
         box = QWidget(); lay = QVBoxLayout(box); lay.setSpacing(6)
         self.rb_beside = QRadioButton("Next to each source file"); self.rb_beside.setChecked(True)
         self.rb_folder = QRadioButton("In one folder")
