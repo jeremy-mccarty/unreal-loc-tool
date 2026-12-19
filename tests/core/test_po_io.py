@@ -97,3 +97,11 @@ def test_missing(tmp_path):
     with pytest.raises(LocError) as e:
         read_po(tmp_path / "nope.po")
     assert e.value.code == "not_found"
+
+
+def test_unterminated_msgid_is_rejected_not_silently_blanked(tmp_path):
+    p = tmp_path / "bad.po"
+    p.write_text('msgid ""\nmsgstr ""\n\n#. Key: a\nmsgctxt "N,a"\nmsgid "x\nmsgstr "y"\n', encoding="utf-8")
+    with pytest.raises(LocError) as e:
+        read_po(p)
+    assert e.value.code == "bad_format" and ":6:" in e.value.message

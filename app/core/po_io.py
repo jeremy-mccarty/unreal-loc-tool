@@ -11,12 +11,25 @@ from app.core.model import Row, issue
 _LOC = re.compile(r"^SourceLocation:\s*(.*)$")
 
 
+_STR = r'"(?:[^"\\]|\\.)*"'
+_LINE_OK = re.compile(rf'^(?:#.*|(?:msgctxt|msgid|msgid_plural|msgstr(?:\[\d+\])?)\s+{_STR}|{_STR})\s*$')
+
+
+def _check_syntax(path):
+    """polib silently blanks malformed strings (e.g. an unterminated msgid); reject them."""
+    text = Path(path).read_text(encoding="utf-8-sig")
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.strip() and not _LINE_OK.match(line.strip()):
+            raise LocError("bad_format", f"{path}:{n}: malformed PO line: {line.strip()[:60]}")
+
+
 def read_po(path):  # -> (rows, warnings)
     if not Path(path).is_file():
         raise LocError("not_found", f"file not found: {path}")
     try:
+        _check_syntax(path)
         po = polib.pofile(str(path), encoding="utf-8-sig")
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
         raise LocError("bad_format", f"{path}: {exc}") from exc
     rows, noctx, plural, fuzzy = [], [], [], []
     for e in po:
