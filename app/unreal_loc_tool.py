@@ -1,4 +1,4 @@
-"""Legacy API for the tkinter GUI; removed in phase 3."""
+"""Legacy function API (csv_to_po, po_to_csv, batch_convert*); kept for existing scripts and tests."""
 import os
 
 from app import core
