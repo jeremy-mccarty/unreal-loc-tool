@@ -1,113 +1,131 @@
 # GUI functionality
 
-Variant-independent. Stock PySide6 widgets plus QSS. Every action calls a registry command; the GUI holds no conversion logic. Command ids are the draft set from the modernization spec; the engineer owns exact schemas.
+Chosen direction "B revised" (see README.md). PySide6 stock widgets plus QSS. Every action that does work calls a registry command; the GUI holds no conversion logic. Command ids are the draft set from the modernization spec (`convert.file`, `convert.batch`, `scan.folder`, `validate.file`, `diff.preview`); the engineer owns exact schemas. In tables below, **R** = registry command, **Q** = plain Qt action (dialog, view, clipboard, OS).
 
-## Window layout (regions)
-1. **Source**: path field, `Folder…`, `File…`, drop target (whole window accepts drops).
-2. **File list**: `QTreeWidget`, folder groups, checkable rows. Columns: checkbox, status icon, File, Direction, Language, Rows, Status text.
-3. **Filters/selection**: `All`, `None`, `Ready only`; show-toggles for CSV → PO, PO → CSV, Warnings, Errors.
-4. **Details** (for the focused row): Issues list and Changes (diff) side by side.
-5. **Output**: `Next to source` / `One folder` + path + `Choose…`; `Skip errors`; `Overwrite existing`.
-6. **Action**: summary line, `Convert N files`.
-7. **Command bar**: read-only command text + `Copy`.
-8. **Status bar**: last run, `Open output folder`.
+## Window regions
+Menu bar · toolbar (`Open Folder…`, `Open File…`, `Convert`, filter field) · central: dropzone, chips, file tree · left dock **Output & Run** · right dock **Details** (tabs Details, Changes) · bottom dock **Problems** (tabs Problems, Run log) · status bar. Docks are movable, floatable, closable (View menu toggles); layout saved in `QSettings`.
 
-Layout per variant: A stacks 1-3, 4+5 side by side, 7, 6. B puts 1, 3, 5, 6 in a left rail, 2 center, 4 drawer, 7 bottom bar. C puts 1-2 left, summary card (5, 6, 7) right, details inline.
+- **File tree columns:** checkbox, File, Direction, Lang (pill), Rows, Status. Folder rows group files and toggle their children.
+- **Counters (Output & Run):** Files, Selected, Warnings, Errors.
+- **Details tab:** file name; Direction, Language, Rows, Output (with "replaces existing" if it will overwrite); Issues list; short Changes digest. **Changes tab:** full diff.
+- **Problems tab:** one row per warning/error across all files (glyph, file, message, `Select`); double-click selects that file. **Run log tab:** one row per file after a run.
+- **Status bar:** left = transient message or progress; permanent right = `14 files · 12 selected · 3 warnings · 1 error | Output: _converted | Open output folder | Last run: 36 files, 2 min ago`.
 
 ## States
-| State | What the user sees | Enabled | Notes |
+| State | Central | Docks / actions | Status bar |
 |---|---|---|---|
-| **Empty** | List area shows the drop prompt: "Drop a folder or a .csv / .po file here" and `Folder…` `File…` buttons. If a last folder exists: "Reopen `<path>`" link. | Folder, File | Convert disabled. Command bar hidden. |
-| **Scanning** | Rows stream in; status bar "Scanning… 37 files". | Cancel (Esc) | `scan.folder`. Cap UI updates to ~10/s. |
-| **Loaded** | Files listed, all Ready/Warning rows checked, error rows unchecked and dimmed. Counters set. First row focused, details shown. | All | Validation runs per file in a worker thread; rows show "Checking…" until done. |
-| **Validating** | Per-row status "Checking…", progress in status bar "Checking 12 of 38". | All except Convert (until checks done) | `validate.file` per file. Convert may stay enabled if user wants to skip checks: see `Skip checks` note below. |
-| **Ready** | Same as loaded, summary reads "12 files ready to convert. 2 skipped: 1 error, 1 unchecked." | Convert | |
-| **Converting** | Convert becomes `Stop`. Progress bar in status bar "Converting 5 of 12". Rows update live: `Done`, `Failed`. List is read-only. | Stop | `convert.batch`; stop is checked between files, never mid-file (no half-written output). |
-| **Done** | Summary: "Converted 11 of 12 files. 1 failed." Per-row status Done/Failed with output path as tooltip; failed rows selected first. `Open output folder` highlighted. | All; Convert reads `Convert again` | Run is added to last-run. |
-| **Error (file)** | Row: red `Missing column: Key`; details show fix hint. | | File skipped, rest unaffected. |
-| **Error (run)** | Modal-free banner above list: "Could not write to `<folder>`: permission denied." with `Choose another folder…`. | | |
+| **Empty** | Large dropzone: "Drop CSV, PO files or a folder here", "Subfolders are included. Only .csv and .po files are used.", `Browse Folder…` (primary), `Browse Files…`, "Last folder: `<path>`" link if one is remembered. | Counters 0. Summary "Nothing to convert". Convert disabled. Details: "Select a file to see its details, issues and changes." Problems: "No problems." Command box hidden. | "Drop a folder or files to begin" |
+| **Drag over (ok)** | Dropzone solid accent border, tinted: "Drop to open" / "Release to load 2 files" (folder: "Release to scan this folder"). Mixed: "Release to load 2 files. 1 unsupported item will be ignored." | | |
+| **Drag over (rejected)** | Dropzone red border: "Can't use this" / "Only .csv and .po files or folders". Drop does nothing. | | |
+| **Scanning** | Compact strip + rows appear as found. | Cancel via `Esc`. | "Scanning… 37 files" |
+| **Loaded** | Compact strip (a new drop replaces the list, see below), chips, tree. Ready/warning files checked; error files unchecked and dimmed. First row selected. | Counters filled; summary "12 files ready / 2 skipped: 1 error, 1 unchecked"; Convert enabled; command box shown. | "Ready · 12 files" |
+| **Validating** | Rows show "Checking…". | Convert enabled only after checks finish (engine validates again anyway). | "Checking 12 of 38" |
+| **Converting** | Tree read-only; rows update live to Done/Failed. | Convert becomes `Stop` (finishes the current file; never leaves half-written output). | Progress bar "Converting 5 of 12" |
+| **Done** | Rows Done/Failed, failed rows listed first in Problems; Run log tab shown. | Summary "Converted 11 of 12 files. 1 failed."; Convert reads `Convert again`. | "Done · Open output folder" |
+| **File error** | Red row "Missing column: Key", unchecked. | Details shows the fix hint. | |
+| **Run error** | Banner above the tree: "Could not write to `<folder>`: permission denied." with `Choose another folder…`. | | |
 
-`Skip checks`: not exposed. Validation is fast; if a run starts before it finishes, unchecked files are validated inside `convert.*` anyway (engine always validates).
+Dropping onto a loaded window **replaces** the list after confirming nothing is mid-run; hold `Shift` while dropping to **add** to the list. The strip hint on drag-over says which: "Drop to replace" / "Shift: drop to add".
+
+## Dropzone
+Same widget, two modes (large empty page, compact 54px strip when loaded). Compact strip: icon, "Drop CSV, PO files or a folder here", current path (mono, elided in the middle), `Browse Folder…`, `Browse Files…`. Whole window accepts drops and forwards to it. After a drop with ignored items, status bar: "Ignored 1 unsupported item" (5s). Keyboard equivalent of dropping: `Ctrl+O` / `Ctrl+Shift+O`.
 
 ## Controls and exact copy
-| Control | Label | Tooltip / help |
+| Control | Label / copy | Notes |
 |---|---|---|
-| Path field | placeholder: `Folder or file to convert` | Accepts typed or pasted path; Enter loads it. |
-| Button | `Folder…` | Choose a folder. Subfolders are included. |
-| Button | `File…` | Choose a .csv or .po file. |
-| Link | `Select all` / `Select none` / `Only ready` | Only ready = no warnings or errors. |
-| Toggle | `CSV → PO (9)`, `PO → CSV (5)`, `Warnings`, `Errors` | Hide or show rows. Hidden rows keep their checkbox state. |
-| Radio | `Next to each source file` | Writes `Game_de.po` beside `Game_de.csv`. |
-| Radio | `In one folder` + path + `Choose…` | Keeps subfolder structure inside it. |
-| Checkbox | `Skip files with errors` (on by default) | |
-| Checkbox | `Overwrite existing files` (off by default) | Off: existing outputs are skipped and listed as "Output exists". |
-| Primary | `Convert 12 files` / `Convert 1 file` | Count = checked rows without errors. |
-| While running | `Stop` | Finishes the current file, then stops. |
-| Command bar | label `Same as`, text, `Copy command` | Reflects the current selection and options live. Copies to clipboard; toast "Copied". |
-| Link | `Open output folder` | Opens in the OS file manager. |
-| Row context menu | `Open file`, `Show in folder`, `Copy path`, `Copy as command`, `Re-check` | |
+| Toolbar | `Open Folder…`, `Open File…`, `Convert` (primary, with ▶), field placeholder `Filter files` | Same `QAction`s as the menus; `Convert` shows `Stop` while running. |
+| Chips | `All 14`, `CSV → PO 9`, `PO → CSV 5`, `Needs a look 4` | Exclusive. "Needs a look" = warnings and errors. Hidden rows keep their checkbox. |
+| Links | `Select all`, `none`, `only ready` | "only ready" = no warnings or errors. |
+| Output radios | `Next to each source file`, `In one folder` + path + `Choose…` | One folder keeps subfolder structure. |
+| Checkboxes | `Skip files with errors` (on), `Overwrite existing files` (off) | Off: existing outputs listed as "Output exists". |
+| Summary | `12 files ready` / `2 skipped: 1 error, 1 unchecked` | Count = checked rows without errors. |
+| Primary | `Convert 12 files` / `Convert 1 file` / `Stop` | |
+| Command box | `▾ Show as command`, code, `Copy command` | Live: reflects selection and options. Toast "Copied". |
+| Row menu | `Open File`, `Show in Folder`, `Copy Path`, `Copy as Command`, `Re-check` | |
 | Details | headings `Issues`, `Changes` | |
 
-Direction label: `CSV → PO` / `PO → CSV`, detected from extension; never a user choice. A file with another extension is not listed. Language comes from the filename suffix (`Game_de.csv` → `de`, `Game_es-419.csv` → `es-419`, `Game_pt-BR.csv` → `pt-BR`); if none, show `-` and use the PO header `Language` on read.
+Direction (`CSV → PO` / `PO → CSV`) is detected from the extension, never chosen. Language comes from the filename suffix (`Game_de.csv` → `de`, `es-419`, `pt-BR`); none: `-`.
 
-Status texts (row): `Ready`, `Checking…`, `N duplicate keys`, `N bad escapes`, `Missing column: <name>`, `Not a PO file`, `Output exists`, `Done`, `Failed: <reason>`, `Skipped`.
+Row status texts: `Ready`, `Checking…`, `N duplicate keys`, `N bad escapes`, `Missing column: <name>`, `Not a PO file`, `Output exists`, `Done`, `Failed: <reason>`, `Skipped`.
 
-Settings remembered (QSettings): last source folder, output mode and folder, both checkboxes, window geometry and splitter sizes, filter toggles. Not remembered: per-file checkbox state.
+Issue copy: "Duplicate key `Menu,start_button` at rows 14 and 212. The last one is used." / "Bad escape `\q` in row 88. Kept as written." / "Missing column: Key. This file will be skipped." Changes: "4 new · 7 changed · 0 removed · 1,185 unchanged" or "No existing file: all 1,198 rows are new"; lines prefixed `+`, `~` (old struck through, then new), `-`; up to 200 shown. Diff fetched lazily on row focus and cached.
 
-## Details pane
-- **Issues:** one line per issue, plain words: "Duplicate key `Menu,start_button` at rows 14 and 212. The last one is used." / "Bad escape `\q` in row 88. Kept as written." / "Missing column: Key. This file will be skipped." Click an issue to copy `file:row`.
-- **Changes:** summary line "4 new · 7 changed · 0 removed · 1,185 unchanged" vs the existing output file (or "No existing file: all 1,198 rows are new"). Below it up to 200 changed entries: `+` new, `~` changed (old struck through, then new), `-` removed. Monospaced. Colors never the only cue (the sign character is).
-- Fetched lazily when a row gains focus (`diff.preview`), cached until the file or options change.
+Remembered (`QSettings`): last folder, recent list (10), output mode/folder, checkboxes, window geometry and dock state, zoom, active chip. Not remembered: per-file checks.
 
 ## Messages
 | Where | Text |
 |---|---|
-| Empty list after load | "No .csv or .po files found in `<folder>`." + `Choose another folder…` |
-| Drop of unsupported file | "Only .csv and .po files can be converted." |
+| No files found | "No .csv or .po files found in `<folder>`." + `Choose another folder…` |
+| Unsupported drop | "Can't use this. Only .csv and .po files or folders." |
 | Nothing checked | Convert disabled; summary "Nothing selected." |
-| Folder missing at startup | "The last folder is gone: `<path>`." (link not shown) |
-| Run finished clean | "Converted 12 files. 0 problems." |
-| Run with failures | "Converted 11 of 12 files. 1 failed. See the list." |
-| Unexpected exception | Banner "Something went wrong: `<message>`" + `Copy details`. Never a raw traceback in a dialog. |
-| Confirm | Only one: `Overwrite existing files` turned on and Convert pressed: "This will replace 5 existing files. Continue?" `Replace` / `Cancel`. |
+| Last folder missing | "The last folder is gone: `<path>`" (no link) |
+| Run clean | "Converted 12 files. 0 problems." |
+| Run with failures | "Converted 11 of 12 files. 1 failed." |
+| Exception | Banner "Something went wrong: `<message>`" + `Copy details`; never a raw traceback dialog. |
+| Confirm (only one) | Overwrite on + Convert: "This will replace 5 existing files. Continue?" `Replace` / `Cancel`. |
 
-## Keyboard shortcuts
-| Keys | Action |
-|---|---|
-| `Ctrl+O` | Choose folder |
-| `Ctrl+Shift+O` | Choose file |
-| `Ctrl+L` | Focus path field |
-| `Ctrl+Enter` | Convert (or Stop while running) |
-| `Ctrl+A` / `Ctrl+Shift+A` | Select all / none (list focused) |
-| `Space` | Toggle focused row; on a folder row toggles its children |
-| `Up/Down`, `Home/End` | Move in list |
-| `Ctrl+Shift+C` | Copy command |
-| `Ctrl+Shift+E` | Open output folder |
-| `F5` | Re-scan and re-check |
-| `Esc` | Cancel scan / clear filter focus |
-| `F1` | Shortcuts list |
+## Menus
+Platform-standard menu bar (`QMainWindow.menuBar()`), every item a `QAction` shared with the toolbar/context menus. Mnemonics are `&` in the label (Alt+letter on Windows/Linux, shown underlined); a pytest-qt test must assert no duplicate mnemonic within a menu and that every top-level menu opens via `Alt+<letter>` and navigates by arrow keys. Menu items that map to nothing in the table below do not exist.
+
+| Menu | Item (label) | Shortcut | Type / command |
+|---|---|---|---|
+| **&File** | Open &File… | Ctrl+O | Q dialog, then **R** `scan.folder` |
+| | Open Fol&der… | Ctrl+Shift+O | Q dialog, then **R** `scan.folder` |
+| | Open &Recent ▸ (last 10, then `Clear Recent`) | | Q list, then **R** `scan.folder` |
+| | — | | |
+| | &Convert (`Stop` while running) | Ctrl+Return | **R** `convert.file` (1 file) / `convert.batch` |
+| | Show &Output Folder | Ctrl+Shift+E | Q (OS file manager) |
+| | — | | |
+| | &Quit | Ctrl+Q | Q (`QuitRole`) |
+| **&Edit** | Select &All | Ctrl+A | Q (tree check state) |
+| | &Deselect All | Ctrl+Shift+A | Q |
+| | Select &Ready Only | | Q |
+| | — | | |
+| | Copy as Co&mmand | Ctrl+Shift+C | Q (renders registry args as CLI text) |
+| | &Filter Files | Ctrl+F | Q (focus toolbar field) |
+| | — | | |
+| | &Preferences… | Ctrl+, | Q (`PreferencesRole`); dialog: default output mode, default Skip/Overwrite, reset remembered folders |
+| **&View** | Output && &Run | | Q dock `toggleViewAction()` |
+| | &Details | | Q dock toggle |
+| | &Problems | | Q dock toggle |
+| | — | | |
+| | &Changes Tab | Ctrl+2 | Q (switch tab; Ctrl+1 = Details tab) |
+| | Re&fresh | F5 | **R** `scan.folder` then `validate.file` per file |
+| | — | | |
+| | Zoom &In | Ctrl++ (Ctrl+=) | Q (font size +1, max 18pt) |
+| | Zoom &Out | Ctrl+- | Q (min 8pt) |
+| | Actual &Size | Ctrl+0 | Q |
+| | Reset &Layout | | Q (restore default docks) |
+| | &Full Screen | F11 | Q (`QKeySequence.FullScreen`) |
+| **&Help** | &Keyboard Shortcuts | Ctrl+/ | Q (dialog listing this table) |
+| | &Documentation | F1 | Q (opens the README URL) |
+| | &About Unreal Localization Tool | | Q (`AboutRole`): version, license, link |
+
+**Windows/Linux:** menu bar inside the window, `Preferences…` under Edit, `Quit` and `About` as listed. **macOS:** native top-of-screen menu bar (create the menu bar on the main window; Qt makes it native). `QuitRole`, `PreferencesRole` and `AboutRole` move Quit, Preferences… (Cmd+,) and About into the application menu automatically; Ctrl in shortcuts means Cmd; Alt mnemonics do not apply (Qt strips the `&`); Full Screen is Ctrl+Meta+F there; the `Help` menu gets the system search field for free. Do not hand-build an app menu.
+
+## Keyboard
+Menu shortcuts above, plus: `Ctrl+L` focus the path (dropzone) field; `Space` toggles the focused row (on a folder row, its children); `Up/Down/Home/End` move in the tree; `Esc` cancels a scan or clears the filter; `Ctrl+Return` convert/stop. Convert is also the tree's default action on `Return` only when the Convert button has focus (no accidental runs).
 
 ## Accessibility
-- **Focus order:** path field → `Folder…` → `File…` → filter toggles → selection links → list → details → output radios → path → `Choose…` → checkboxes → command `Copy` → Convert. Set with `setTabOrder` explicitly; no custom focus traps.
-- Every control has `setAccessibleName`; list rows expose "Game_de.csv, CSV to PO, de, 1198 rows, warning: 2 duplicate keys, checked". Status changes during a run update a hidden `QLabel` with `QAccessible` alert so screen readers announce "Converting 5 of 12".
-- Visible focus ring on every control (2px, accent or black); do not remove with QSS.
-- Contrast: all text/background pairs in the chosen variant ≥4.5:1 (checked values are in README.md). Status uses shape and text, never color alone.
-- Keyboard only: everything reachable; drag-and-drop always has `Folder…`/`File…`/`Ctrl+O` equivalents.
-- Respect OS font size and scaling: sizes in pt, rows from `fontMetrics().height() + padding`, not fixed px; text elides in the middle for paths with the full path in a tooltip.
-- Motion: none beyond progress bar updates.
+- **Focus order:** menu bar (Alt) → toolbar → filter field → chips → select links → tree → Details dock → Problems dock → output radios → path → `Choose…` → checkboxes → Convert → `Show as command` → `Copy command` → status bar link. Set explicitly with `setTabOrder`; docks are reachable by Tab even when floating.
+- Every control has `setAccessibleName`. A tree row reads: "Game_de.csv, CSV to PO, de, 1198 rows, warning: 2 duplicate keys, checked". Run progress updates a `QAccessible` alert so screen readers announce "Converting 5 of 12".
+- Visible 2px accent focus ring on every control (do not remove it in QSS). Dropzone is focusable; `Enter`/`Space` on it opens the folder dialog.
+- Contrast: text, status and link colors >= 4.5:1 on every surface including the selected row; dropzone border 3.5:1 (values in README.md). State is never color alone: glyph ● ▲ ✕ plus text.
+- Keyboard only: everything reachable; every drop has a dialog equivalent; menu bar fully operable with Alt mnemonics and arrow keys.
+- Sizes in pt from `QFont`, row height from `fontMetrics`, so OS scaling and View > Zoom work; paths elide in the middle with the full path as tooltip. No animation except the progress bar.
 
-## GUI action → registry command
+## GUI action -> registry command
 | GUI action | Command id | Notes |
 |---|---|---|
-| Choose folder / drop folder / `F5` | `scan.folder` | Returns files, direction, language. |
-| Choose file / drop file | `scan.folder` | Called with a single file path; the same shape returns one row. If the engineer prefers, `validate.file` alone. |
-| Row gains focus, `Re-check`, load | `validate.file` | Issues and row counts. |
-| Row focus (Changes section) | `diff.preview` | Against existing output at the chosen location. |
-| `Convert N files` (N ≥ 2) | `convert.batch` | Args: files, output mode/dir, skip_errors, overwrite. |
-| `Convert 1 file` | `convert.file` | Same options. Also what the row context menu "Convert this file" uses. |
-| `Stop` | (control signal, not a command) | Cooperative cancel flag checked by `convert.batch`. |
-| `Copy command` / `Copy as command` | none | Renders the current args as the CLI string via the same registry schema; test that running the copied text gives the same result as the GUI. |
-| `Open output folder`, `Open file`, `Show in folder`, `Copy path` | none | OS only. |
-| Filters, selection, window state | `ui.*` (control mode only) | e.g. `ui.select`, `ui.set_output`, `ui.state` for the e2e plans; not exposed to the normal CLI. |
+| Open Folder / Open File / drop / Open Recent / Reopen last folder | `scan.folder` | Single file path returns one row (or `validate.file` alone, engineer's call). Returns direction, language, row count. |
+| Refresh (`F5`), `Re-check` | `scan.folder`, then `validate.file` per file | |
+| Load, row focus | `validate.file` | Issues, row counts; populates Problems. |
+| Row focus (Details / Changes) | `diff.preview` | Against the existing output at the chosen location. |
+| `Convert N files` (N >= 2), File > Convert | `convert.batch` | Args: files, output mode/dir, skip_errors, overwrite. |
+| `Convert 1 file`, row menu "Convert this file" | `convert.file` | Same options. |
+| `Stop` | none (cancel flag read by `convert.batch` between files) | |
+| `Copy command`, Edit > Copy as Command, row menu | none | Renders the current args dict via the registry schema into CLI text. Test: running the copied text equals the GUI result. |
+| Show Output Folder, Open File, Show in Folder, Copy Path, Documentation | none | OS / clipboard. |
+| Select/Deselect, chips, filter, panels, zoom, layout, preferences, about | none (`ui.*` in control mode only, e.g. `ui.select`, `ui.set_output`, `ui.state`, for e2e plans) | |
 
-Parity rule: any action in the first six rows must be callable with the same arguments from CLI/MCP. The command bar is generated from the same argument dict the GUI sends to the registry, so the two cannot drift.
+Parity rule: every row above with a command id is callable with the same arguments from CLI and MCP. The command box and Copy as Command use the same args dict the GUI sends to the registry, so they cannot drift.

@@ -1,74 +1,73 @@
-# GUI design: three directions
+# GUI design
 
-Mockups: `variants/index.html` (side by side), `variants/{a,b,c}.html` (full size), `variants/{a,b,c}.png` (screenshots).
-All three show the same state: a 14-file folder loaded, 3 warnings, 1 error, `Game_de.csv` selected with its issues and diff. Behavior is in [functionality.md](functionality.md) and is identical across variants; only look, density and layout differ.
+Mockups: `variants/index.html` (all three), `variants/b.html` + `b.png` (chosen, loaded), `variants/b-empty.html` + `b-empty.png` (chosen, empty state plus dropzone drag states). `a.*` and `c.*` are the rejected alternatives. Behavior, copy, menus and command mapping: [functionality.md](functionality.md).
 
-Derived from the app's job, not from blueprint-viewer (dark neutral grey, blue `#0A84FF`, Roboto, 10pt): a data utility used mid-pipeline, either for one file many times a day or for a 200-file batch. Content is text, keys, language codes and counts, so type and tables carry the design.
+## Chosen direction: B "Dispatch", revised (dark, soft, docked)
 
-## A · Ledger: "proofreader's desk"
-Warm paper, serif UI, monospaced data, roomy rows. Stacked layout: source, list, then a bottom row with the preview (left) and output (right). Reads like an annotated manuscript; the least intimidating for one-file use.
+Owner revisions applied: dark only; softer and more modern than the first B (rounded cards, hairline borders, tonal elevation, calm state colors, no hard black bars, no yellow); large dashed dropzone; conventional menu bar; structure and polish modeled on blueprint-viewer.
 
-| Token | Hex | | Token | Hex |
-|---|---|---|---|---|
-| bg | `#F4EFE4` | | accent (ink blue) | `#1F3A5F` |
-| surface | `#FBF8F1` | | ok | `#2F6B45` |
-| ink | `#23201B` | | warn | `#8A5A00` |
-| dim | `#6F675A` | | error | `#B3261E` |
-| rule | `#D8CFBC` | | row selected | `#E9DFC8` |
+### Layout (a `QMainWindow`, like blueprint-viewer)
+| Region | Qt | Contents |
+|---|---|---|
+| Menu bar | `menuBar()` | File, Edit, View, Help (see functionality.md) |
+| Toolbar | `QToolBar` | Open Folder…, Open File…, Convert (primary), Filter files field |
+| Central | `QWidget` | `DropZone` (large when empty, compact strip when loaded), filter chips, checkable file tree |
+| Left dock "Output & Run" | `QDockWidget` | counters (Files, Selected, Warnings, Errors), output options, run summary, Convert, "Show as command" |
+| Right dock "Details" | `QDockWidget` + `QTabWidget` | tabs Details (selected file facts + issues + changes digest) and Changes (full diff) |
+| Bottom dock "Problems" | `QDockWidget` + `QTabWidget` | tabs Problems (every warning/error, click selects the file) and Run log |
+| Status bar | `statusBar()` | message left; permanent right: counts, output location, Open output folder link, last run |
 
-- **Type:** UI `Charter, Bitstream Charter, Iowan Old Style, Georgia, serif` 10.5pt (Georgia is the Windows fallback; macOS has Charter). Data: `Cascadia Mono, Menlo, Consolas, Liberation Mono, DejaVu Sans Mono` 9.5pt. Column headers small caps.
-- **Density:** comfortable. Rows 30px, ~11 rows visible at 720px.
-- **Contrast:** body 15.3:1, dim 5.3:1, status colors 5.6-6.2:1 on surface; warn on selected row 4.5:1 (borderline, fine at 10.5pt, darken if tightened).
-- **Qt mapping:** easiest of the three. `QTreeWidget` (checkable, 5 columns), `QSplitter`, `QPlainTextEdit` for diff, stock `QRadioButton`/`QCheckBox`. All QSS: colors, 1px borders, 3px radius. Selected-row left bar: `QTreeView::item:selected` + `border-left` works on the first column only; acceptable to drop. Serif UI font in Qt is unusual but works (`QFont.setFamilies`). Checkbox check mark needs `image:` assets from QSS (ship 2 small SVGs).
-- **Pros:** calm, legible, distinctive; very safe in Qt.
-- **Cons:** low density (a 200-file batch scrolls a lot); serif fallback differs per OS; warm light-only, no dark mode without a second token set.
+Docks are movable, floatable and closable; View toggles them via `toggleViewAction()`; geometry and dock state saved in `QSettings`; View > Reset Layout restores.
 
-## B · Dispatch: "shipping board"
-Cool steel with hard black bars and one safety-yellow action. Condensed sans, dense 23px rows, live counters in the top bar, controls in a left rail, issues and diff in a bottom drawer. Built for scanning 200 files at a glance.
+### Palette tokens (dark)
+| Token | Hex | Use |
+|---|---|---|
+| `window.bg` | `#0E1317` | window, input wells, code boxes |
+| `panel.bg` | `#151B21` | dock/card surface |
+| `panel.alt` | `#181F25` | striped rows |
+| `panel.raised` | `#1C242B` | counters, buttons, chips |
+| `hover` | `#222B33` | hover rows/buttons, open menu |
+| `border` | `#262F38` | 1px hairlines |
+| `text` | `#E4EAEE` | body |
+| `text.dim` | `#94A1AD` | labels, hints |
+| `accent` | `#4DC4B5` | primary button, focus ring, selection bar, active tab |
+| `accent.fg` | `#06201C` | text on accent |
+| `selection.bg` | `#1B3A40` | selected row, active chip |
+| `ok` / `warn` / `err` | `#6FCF97` / `#F2A65A` / `#F27D8B` | states (always with a glyph and text: ● ▲ ✕) |
+| `link` | `#7BB6F5` | links, "Show as command" |
+| `dropzone.border` | `#62737F` | dashed border (3.5:1 for non-text UI) |
+| `dropzone.over.bg` / `dropzone.bad.bg` | `#12302F` / `#33181E` | drag-over states |
 
-| Token | Hex | | Token | Hex |
-|---|---|---|---|---|
-| bg | `#DDE2E7` | | accent (action) | `#FFC700` |
-| panel | `#EEF1F4` | | ok | `#17794A` |
-| bar | `#101418` | | warn | `#9C4A00` |
-| text | `#11161B` | | error | `#C0152B` |
-| dim | `#4B5661` | | row selected | `#FFE9A0` |
-| rule | `#AEB7C0` | | row stripe | `#E6EAEE` |
+Contrast (computed): text 10.0-15.4:1 on every surface; `text.dim` 4.6:1 on the selected row, 5.4+ elsewhere; ok/warn/err/link/accent 4.7-9.8:1 including on `selection.bg` (err 4.7, the minimum); `accent.fg` on `accent` 8.0:1.
 
-- **Type:** UI `Bahnschrift, Arial Narrow, Nimbus Sans Narrow, Liberation Sans Narrow, sans-serif` 9.5pt (condensed; `QFont.setStretch(75)` where the family is not natively narrow). Data: `Consolas, Menlo, Liberation Mono, DejaVu Sans Mono` 9pt. Section/column headers uppercase, letter-spaced.
-- **Density:** compact. Rows 23px, ~16 rows visible plus drawer.
-- **Contrast:** body 16:1, dim 6.6:1, ok 4.8:1, warn 5.1-5.5:1, error 5.5:1; black on yellow 11.8:1. Status never color-only: shape differs (square ready, diamond warn, circle error) plus text.
-- **Qt mapping:** straightforward. `QTreeWidget`, `QSplitter` (rail | table, table | drawer), black section headers are `QLabel#section` with QSS background, status bar black via `QStatusBar`. Shape glyphs: unicode `■ ◆ ●` in the status column (no custom painting). Alternate row colors: `setAlternatingRowColors(True)`. Primary button: `QPushButton#primary` yellow, 2px black border.
-- **Pros:** best for large batches; counters and filters in view; maps to stock widgets; strongest identity vs. its sibling app.
-- **Cons:** loud (black/yellow); condensed fonts are the weakest cross-platform point (Linux/mac fallbacks have different widths, so give columns minimum widths and elide); more chrome for the one-file case; light only.
+**Accent choice:** own teal, not blueprint-viewer's blue. Sharing structure (docks, toolbar, status bar, token names) makes the two apps feel like a family; sharing the color would make them indistinguishable in a task switcher, and the app's job (data checking: ok/warn/err) needs the accent to be unlike the state colors, which blue/teal is and yellow/orange is not.
 
-## C · Steps: "guided flow"
-Dark plum, large friendly type, Choose / Check / Convert header, rounded card rows with language chips, one coral action in a summary card. The selected row expands inline with its issues and diff. The command ("Show as command") lives under the button.
+### Type, density, shape
+- UI: `Inter, Segoe UI Variable, Segoe UI, SF Pro Text, Noto Sans, DejaVu Sans` 9.5pt. Recommend bundling Inter (OFL, 3 weights) via `QFontDatabase.addApplicationFont` so Linux/Windows/macOS look the same. Data: `JetBrains Mono, Cascadia Mono, Menlo, DejaVu Sans Mono` 9pt (system fallback is fine). View > Zoom changes size 8-18pt.
+- Density: dense but not tight. Tree rows 25px (from font metrics + 6px), 8px gaps between docks, 14px inner padding.
+- Shape: cards 10px radius, controls 7px, rows 6px, chips pill. Elevation is tonal (surface steps `window.bg` < `panel.bg` < `panel.raised`); a soft shadow (`QGraphicsDropShadowEffect`, blur 16, dy 2, 35% black) only on the three dock cards, never on rows.
 
-| Token | Hex | | Token | Hex |
-|---|---|---|---|---|
-| bg | `#15111C` | | accent (coral) | `#FF7A59` |
-| surface | `#1F1A29` | | ok | `#5FD3A0` |
-| raised | `#2A2338` | | warn | `#FFC857` |
-| text | `#F1ECF8` | | error | `#FF6B81` |
-| dim | `#A399B5` | | chip / link (lavender) | `#B79CFF` |
-| rule | `#352D46` | | chip bg | `#3A2F55` |
+### Borrowed from C
+1. Large dashed dropzone as empty state, compact strip once loaded.
+2. Summary line: "12 files ready" / "2 skipped: 1 error, 1 unchecked" above Convert.
+3. Filter chips (All, CSV → PO, PO → CSV, Needs a look) replacing checkbox toggles.
+4. Language shown as a small pill.
+5. Collapsible "Show as command" with `Copy command`.
+6. Rounded, soft-bordered surfaces and softened state colors.
+7. "Last run" and "Open output folder" in the status bar.
+Not borrowed: stepper header, 38px card rows, inline row expansion (replaced by the Details dock), coral accent.
 
-- **Type:** UI `Avenir Next, Segoe UI Variable, Segoe UI, Noto Sans, Cantarell, DejaVu Sans` 10.5pt; summary heading 16pt bold. Data: `Cascadia Code, SF Mono, Menlo, DejaVu Sans Mono` 9pt. Recommend bundling one OFL sans (Nunito Sans or Inter) so it looks the same everywhere.
-- **Density:** spacious. Rows 38px plus 6px gaps, ~11 rows visible.
-- **Contrast:** body 14.6:1, dim 6.3:1, status 6.2-11:1, dark text on coral 7.3:1.
-- **Qt mapping:** hardest. Stock: `QListView`/`QTreeWidget` with QSS `item` padding and `border-radius`, chips as a delegate or a plain text column, stepper as 3 `QLabel`s. The expanding inline detail and pill chips need a delegate or per-row `setItemWidget` (heavy at 200 rows; fallback is a detail pane below the list, which loses the signature look). Rounded window corners are not portable; use normal window chrome.
-- **Pros:** friendliest; clear next action; best first impression and dark-mode ready.
-- **Cons:** a 3-step header is ceremony for the "one file, many times a day" case; fewest rows on screen; real implementation drifts from the mockup unless custom delegates are accepted.
+### Taken from blueprint-viewer
+`QMainWindow` with left/right/bottom `QDockWidget`s (Details panel for the selected item, a Problems panel like its Compiler Results), a toolbar with a filter field, status bar with permanent right-side counts, menus built from registry commands plus Qt actions, View-menu dock toggles and Reset Layout, saved layout, dotted-key token JSON driving the stylesheet.
 
-## Recommendation: B, with two borrowings
+### Qt mapping
+**Dropzone.** `class DropZone(QFrame)`: `setObjectName("dropzone")`, `setAcceptDrops(True)`. QSS: `QFrame#dropzone{border:1.5px dashed @dropzone.border; border-radius:10px; background:@window.bg}`, `QFrame#dropzone[state="over"]{border:1.5px solid @accent; background:@dropzone.over.bg}`, `[state="bad"]{border-color:@err; background:@dropzone.bad.bg}`. `dragEnterEvent`: read `event.mimeData().urls()`; accept if at least one local path is a directory or `.csv`/`.po` (set state `over`, update title/subtitle to the "accepted" copy with the count), else `event.ignore()` and state `bad`. `dragLeaveEvent`: state `idle`. `dropEvent`: reset state, emit `pathsDropped(list[str])`, controller calls `scan.folder`. State change = set property then `style().unpolish(self); style().polish(self)`. One widget, two modes via `setProperty("compact", True)` (empty page in a `QStackedLayout` shows the large layout, loaded shows the strip). The main window also `setAcceptDrops(True)` and forwards to the same handler so a drop anywhere works; the zone is just the visible target. Test with pytest-qt by calling the handlers with a synthetic `QMimeData`.
 
-Pick **B (Dispatch)**.
-- The app's hard case is the 200-file batch, and B is the only one where counts, filters, per-file status and the issue/diff drawer are all visible without scrolling or expanding. The easy case (one file) still works: drop a file, one row, `Ctrl+Enter`. Nothing there needs a wizard.
-- It maps to stock widgets plus QSS with no delegates, which is what a medium-effort implementer can ship and test reliably (pytest-qt reads plain `QTreeWidget` items).
-- It looks nothing like the sibling app.
-- Borrow from C: the "12 files ready to convert, 2 skipped (1 error, 1 unchecked)" summary line above the Convert button, and C's collapsible "Show as command" wording. Borrow from A: its plain sentence-style issue messages.
+**Other widgets.** File list `QTreeWidget` (checkable items, 6 columns, `setAlternatingRowColors(True)`); chips are checkable `QPushButton`s in a `QButtonGroup` (`border-radius` large, `QPushButton:checked`); counters are four `QFrame` cards with two `QLabel`s; diff and command boxes `QPlainTextEdit`/`QLabel` with mono font; menu bar `QMenuBar::item:selected`. No custom painting, no delegates. Put the `QTreeView` inside a rounded `QFrame` card with 1px padding; if tree corners still bleed past the radius, accept square tree corners.
 
-Honest tradeoffs: B is the loudest and its condensed-font look will vary by OS; mitigate by bundling no font, setting minimum column widths, and checking on all three CI platforms. If you value calm over density, pick A (safest in Qt). Pick C only if you accept delegate work and want the dark, guided feel; it is also the best fit if non-technical translators become the main users.
+**Theme JSON -> QSS.** `app/ui/themes/dispatch.json` `{ "name", "tokens": {...} }` as in blueprint-viewer; `app/ui/theme.py` loads it and renders QSS from one `string.Template` plus a `QPalette`. Tokens: `window.bg panel.bg panel.alt panel.raised hover border text text.dim accent accent.fg selection.bg ok warn err link dropzone.border dropzone.over.bg dropzone.bad.bg chip.bg lang.bg` (colors); `font.ui font.mono font.size` (size in pt, zoom adds an offset); `radius.card=10 radius.control=7 radius.row=6 radius.chip=99`; `gap=8 pad=14 row.pad=6`; `shadow.color shadow.blur shadow.dy`. A unit test loads the JSON, checks every `@token` in the template is defined, and asserts the contrast pairs listed above are >= 4.5.
 
-Implementation note for any pick: put the tokens above in `app/ui/themes/<name>.json` (same shape as blueprint-viewer's `editor.json`) and generate the QSS from them, so a second palette (e.g. dark B) is a JSON file, not a rewrite.
+## Rejected alternatives
+**A · Ledger** (`variants/a.html`): warm paper light theme, serif UI, roomy rows, stacked layout. Calmest and safest in Qt, but low density for 200-file batches and light only. Rejected for density and the dark-mode requirement.
+
+**C · Steps** (`variants/c.html`): dark plum, large type, Choose/Check/Convert stepper, rounded card rows with inline expansion. Friendliest, but the stepper is ceremony for the one-file case and the card rows need custom delegates. Its best parts are borrowed above.
