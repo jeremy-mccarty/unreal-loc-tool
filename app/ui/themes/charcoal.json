@@ -1,0 +1,30 @@
+{
+ "name": "Charcoal",
+ "tokens": {
+  "window.bg": "#1B1B1B",
+  "panel.bg": "#242424",
+  "panel.fg": "#D8D8D8",
+  "panel.border": "#0E0E0E",
+  "accent": "#0A84FF",
+  "accent.fg": "#FFFFFF",
+  "text.dim": "#8B8B8B",
+  "input.bg": "#141414",
+  "input.fg": "#D8D8D8",
+  "font.ui": "Roboto,Segoe UI,SF Pro Text,Noto Sans,DejaVu Sans,sans-serif",
+  "font.mono": "Cascadia Mono,Menlo,DejaVu Sans Mono,monospace",
+  "font.size": 10,
+  "hover": "#3A3A3A",
+  "primary": "#0F6FDA",
+  "panel.alt": "#2B2B2B",
+  "tab.accent": "#0A84FF",
+  "ok": "#6CC35E",
+  "warn": "#E0A030",
+  "err": "#FF7B7B",
+  "link": "#5AAAFF",
+  "selection.bg": "#1E3A5F",
+  "dropzone.border": "#6A6A6A",
+  "dropzone.over.bg": "#0F2238",
+  "dropzone.reject.bg": "#2B1818",
+  "radius": 3
+ }
+}
