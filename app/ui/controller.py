@@ -1,16 +1,18 @@
 """Controller: owns the file model and talks to the registry (always through the module attribute `registry.run`)."""
+import threading
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from PySide6.QtCore import QCoreApplication, QObject, QThread, Signal
+from PySide6.QtCore import QCoreApplication, QObject, QRunnable, Qt, QThread, QThreadPool, Signal
 
-import app.agent.commands  # noqa: F401  (registers the commands)
+from app.agent import commands, registry
+from app.agent.registry import CommandError
 from app.agent.cli_text import render_command
 from app.core.convert import output_path_for
 from app.ui import theme as themes
 from app.ui import workers
 from app.ui.dropzone import classify
-from app.ui.file_model import FileEntry, FileFilterProxy, FileModel, counts, summary_text
+from app.ui.file_model import FileEntry, FileFilterProxy, FileModel, counts, run_summary, summary_text
 from app.ui.settings import push_recent
 
 
@@ -26,6 +28,59 @@ def _bool(v, default):
     return default if v is None else (v if isinstance(v, bool) else str(v).lower() == "true")
 
 
+def diff_lines(diff) -> list:
+    """Header + `+ key` / `~ key (fields)` / `- key` lines for a diff.preview result (or {"error": msg})."""
+    if not diff:
+        return []
+    if "error" in diff:
+        return [f"Could not compare: {diff['error']}"]
+    a, r, c = diff["added"], diff["removed"], diff["changed"]
+    if not diff["exists"]:
+        return [f"No existing file: all {a['count']:,} rows are new"] + [f"+ {k}" for k in a["keys"]]
+    head = f"{a['count']} new · {c['count']} changed · {r['count']} removed · {diff['unchanged']:,} unchanged"
+    return ([head] + [f"+ {k}" for k in a["keys"]] + [f"~ {i['key']} ({', '.join(i['fields'])})" for i in c["items"]]
+            + [f"- {k}" for k in r["keys"]])
+
+
+class _RunSignals(QObject):
+    fileDone = Signal(object)
+    failed = Signal(str)
+    finished = Signal(bool)     # stopped
+
+
+class _RunJob(QRunnable):
+    def __init__(self, requests, stop, sig):
+        super().__init__()
+        self.requests, self.stop, self.sig = requests, stop, sig
+
+    def run(self):
+        stopped = False
+        try:
+            for cmd, args in self.requests:
+                if self.stop.is_set():
+                    stopped = True
+                    break
+                try:
+                    if cmd == "convert.file":
+                        try:
+                            r = registry.run(cmd, args)
+                            res = {"input": r["input"], "output": r["output"], "ok": True, "rows": r["rows"], "warnings": r["warnings"]}
+                        except CommandError as exc:
+                            res = {"input": args["input"], "output": "", "ok": False, "error": {"code": exc.code, "message": exc.message}}
+                        self.sig.fileDone.emit(res)
+                    else:
+                        with commands.batch_progress(lambda i, n, res: (self.sig.fileDone.emit(res), not self.stop.is_set())[1]):
+                            out = registry.run(cmd, args)
+                        if out.get("stopped"):
+                            stopped = True
+                            break
+                except CommandError as exc:
+                    where = args.get("output_dir") or args.get("folder") or str(Path(args.get("input", "")).parent)
+                    self.sig.failed.emit(f"Could not write to {where}: {exc.message}")
+        finally:
+            self.sig.finished.emit(stopped)
+
+
 class Controller(QObject):
     changed = Signal()
     busyChanged = Signal(bool)
@@ -33,6 +88,8 @@ class Controller(QObject):
     runProgress = Signal(int, int)
     focusChanged = Signal(object)
     runFinished = Signal(dict)
+    fileDone = Signal(object)
+    needConfirm = Signal(int)
 
     def __init__(self, settings, parent=None):
         super().__init__(parent)
@@ -53,6 +110,11 @@ class Controller(QObject):
         self.sources: list = []     # paths last opened (for refresh)
         self._keep: dict = {}       # path -> checked, applied after a refresh
         self._run_active = False
+        self._stop = threading.Event()
+        self._run_sig = None
+        self._results: list = []
+        self._run_total = 0
+        self._diffs: dict = {}
         self._was_busy = False
         self.model.itemChanged.connect(lambda _i: self.changed.emit())
 
@@ -166,8 +228,6 @@ class Controller(QObject):
         self._keep = {}
         if self.phase in ("scanning", "checking"):
             self.phase = "loaded" if self.model.entries else "empty"
-            if self.model.entries and self.focus is None:
-                self.focus_path(min(self.model.entries.values(), key=lambda e: e.rel).path)
         self.changed.emit()
 
     # ---- options, requests, command text
@@ -231,4 +291,102 @@ class Controller(QObject):
 
     def focus_path(self, path):
         self.focus = self.model.entries.get(path)
+        if self.focus is not None:
+            self.request_diff(self.focus)
         self.focusChanged.emit(self.focus)
+
+    # ---- run / stop
+    def convert(self, confirmed=False) -> bool:
+        if self.phase == "converting":
+            return False
+        reqs = self.convert_requests()
+        if not reqs:
+            self.message.emit("Nothing selected.", 4000)
+            return False
+        o = self.options
+        if o.output_mode == "folder" and not o.output_dir:
+            self.message.emit("Choose an output folder first.", 4000)
+            return False
+        if o.overwrite and not confirmed:
+            n = sum(e.output_exists for e in self.model.checked_entries() if not (o.skip_errors and e.state == "error"))
+            if n:
+                self.needConfirm.emit(n)
+                return False
+        self.phase, self._run_active = "converting", True
+        self.banner, self.log, self._results, self.last_summary = "", [], [], ""
+        self._run_total = sum(len(a.get("targets", [None])) for _, a in reqs)
+        self._stop.clear()
+        sig = self._run_sig = _RunSignals()
+        sig.fileDone.connect(self._file_done, Qt.QueuedConnection)
+        sig.failed.connect(self._run_failed, Qt.QueuedConnection)
+        sig.finished.connect(self._run_finished, Qt.QueuedConnection)
+        self._bump(0)   # emits busyChanged(True)
+        QThreadPool.globalInstance().start(_RunJob(reqs, self._stop, sig))
+        self.changed.emit()
+        return True
+
+    def stop(self):
+        self._stop.set()
+
+    def _entry_for(self, path):
+        e = self.model.entries.get(path)
+        if e is None:
+            real = str(Path(path).resolve())
+            e = next((x for x in self.model.entries.values() if str(Path(x.path).resolve()) == real), None)
+        return e
+
+    def _file_done(self, res):
+        self._results.append(res)
+        e = self._entry_for(res["input"])
+        msg = "Done"
+        if e is not None:
+            if res["ok"]:
+                e.state, e.failure = "done", ""
+                e.rows = res.get("rows", e.rows)
+            else:
+                msg = res["error"]["message"]
+                e.state, e.failure = "failed", msg
+            self.model.refresh(e)
+        elif not res["ok"]:
+            msg = res["error"]["message"]
+        self.log.append({"file": e.rel if e else res["input"], "ok": res["ok"], "message": msg if not res["ok"] else "Done"})
+        self.runProgress.emit(len(self._results), self._run_total)
+        self.fileDone.emit(res)
+        self.changed.emit()
+
+    def _run_failed(self, text):
+        self.banner = text
+        self.message.emit(text, 8000)
+
+    def _run_finished(self, stopped):
+        self.phase, self._run_active = "done", False
+        self.last_summary = run_summary(self._results) + (" Stopped." if stopped else "")
+        self._diffs.clear()
+        self.refresh_outputs()
+        failed = sum(not r["ok"] for r in self._results)
+        self.runFinished.emit({"converted": len(self._results) - failed, "failed": failed, "stopped": bool(stopped)})
+        self._bump(0)
+        if self.focus is not None:
+            self.request_diff(self.focus)
+        self.changed.emit()
+
+    # ---- diff
+    def request_diff(self, entry):
+        if entry.state in ("pending",):
+            return
+        d = self.output_dir_for(entry)
+        key = (entry.path, d)
+        if key in self._diffs:
+            entry.diff = self._diffs[key]
+            return
+        params = {"input": entry.path, "limit": 200, **({"output_dir": d} if d else {})}
+        self._bump(1)
+
+        def done(result, error):
+            entry.diff = {"error": error.message} if error is not None else result
+            self._diffs[key] = entry.diff
+            self._bump(-1)
+            if self.focus is entry:
+                self.focusChanged.emit(entry)
+            self.changed.emit()
+        workers.call_async("diff.preview", params, done)

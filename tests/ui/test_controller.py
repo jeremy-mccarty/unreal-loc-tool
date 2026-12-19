@@ -34,7 +34,6 @@ def test_open_folder(ctl, samples_copy, calls):
     assert len(ctl.model.entries) == 8 and set(states(ctl).values()) == {"ready"} and ctl.phase == "loaded"
     assert [c for c, _ in calls].count("scan.folder") == 1 and [c for c, _ in calls].count("validate.file") == 8
     assert all(c in ("scan.folder", "validate.file") for c, _ in calls)
-    assert ctl.focus is not None and ctl.focus.rel == "Content/Localization/Game/Game.csv"
     assert ctl.settings.value("last_folder") == str(samples_copy)
     c = ctl.counts()
     assert (c["files"], c["selected"], c["csv"], c["po"], c["errors"]) == (8, 8, 5, 3, 0)
@@ -172,3 +171,132 @@ def test_options_persist(qtbot):
     c1.settings.sync()
     c2 = Controller(make_settings())
     assert c2.options == opts(output_mode="folder", output_dir="/x", skip_errors=False, overwrite=True)
+
+
+# ---- B6: run / stop / diff
+import filecmp
+import shlex
+import subprocess
+import sys
+import threading
+
+from app.agent import commands
+from app.ui.controller import diff_lines
+
+
+def tree(root):
+    return {str(p.relative_to(root)): p.read_bytes() for p in Path(root).rglob("*") if p.is_file()}
+
+
+def loaded(ctl, folder, **kw):
+    ctl.open_paths([str(folder)]); assert ctl.wait_idle()
+    ctl.set_options(opts(**kw))
+
+
+def test_convert_all(ctl, samples_copy, tmp_path):
+    out = tmp_path / "out"
+    loaded(ctl, samples_copy, output_mode="folder", output_dir=str(out))
+    done, finished = [], []
+    ctl.fileDone.connect(done.append); ctl.runFinished.connect(finished.append)
+    assert ctl.convert() and ctl.phase == "converting" and ctl.is_busy()
+    assert not ctl.open_paths([str(samples_copy)]) and ctl.wait_idle()
+    assert {e.state for e in ctl.model.entries.values()} == {"done"} and len(done) == 8
+    assert ctl.last_summary == "Converted 8 files. 0 problems." and ctl.phase == "done"
+    assert finished == [{"converted": 8, "failed": 0, "stopped": False}] and len(ctl.log) == 8
+    assert len(tree(out)) == 8
+
+
+def test_failed_file_when_not_skipped(ctl, samples_copy, tmp_path):
+    (samples_copy / "bad.csv").write_text("Namespace,Source,Translation,SourceLocation\nA,b,c,d\n", encoding="utf-8")
+    loaded(ctl, samples_copy, output_mode="folder", output_dir=str(tmp_path / "out"), skip_errors=False)
+    ctl.model.set_checked(lambda e: True)
+    assert ctl.convert() and ctl.wait_idle()
+    bad = ctl.model.entries[str(samples_copy / "bad.csv")]
+    assert bad.state == "failed" and ctl.last_summary == "Converted 8 of 9 files. 1 failed."
+    assert [r["ok"] for r in ctl.log].count(False) == 1
+
+
+def test_nothing_and_missing_folder(ctl, samples_copy):
+    msgs = []
+    ctl.message.connect(lambda t, ms: msgs.append(t))
+    assert not ctl.convert() and msgs[-1] == "Nothing selected."
+    loaded(ctl, samples_copy, output_mode="folder", output_dir="")
+    assert not ctl.convert() and msgs[-1] == "Choose an output folder first."
+
+
+def test_stop_after_first_file(ctl, samples_copy, tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    loaded(ctl, samples_copy, output_mode="folder", output_dir=str(out))
+    gate, real = threading.Event(), registry.run
+
+    def gated(cmd, params=None, ctx=None):
+        if cmd == "convert.batch":
+            orig = commands._hooks.progress
+
+            def cb(i, n, res):
+                ok = orig(i, n, res)
+                if i == 1:
+                    gate.wait(5)
+                    ok = not ctl._stop.is_set()
+                return ok
+            commands._hooks.progress = cb
+        return real(cmd, params, ctx)
+    monkeypatch.setattr(registry, "run", gated)
+    first = []
+
+    def on_file(res):
+        if not first:
+            first.append(res); ctl.stop(); gate.set()
+    ctl.fileDone.connect(on_file)
+    finished = []; ctl.runFinished.connect(finished.append)
+    assert ctl.convert() and ctl.wait_idle()
+    assert finished[0]["stopped"] and finished[0]["converted"] == 1
+    assert sum(e.state == "done" for e in ctl.model.entries.values()) == 1
+    assert len(tree(out)) == 1 and ctl.phase == "done"
+
+
+def test_overwrite_confirm_and_parity(ctl, samples_copy, tmp_path):
+    out = tmp_path / "out"
+    loaded(ctl, samples_copy, output_mode="folder", output_dir=str(out))
+    assert ctl.convert() and ctl.wait_idle()
+    ctl.set_options(opts(output_mode="folder", output_dir=str(out), overwrite=True))
+    asked = []; ctl.needConfirm.connect(asked.append)
+    assert not ctl.convert() and asked == [8] and ctl.phase == "done"
+    ((cmd, args),) = ctl.convert_requests()
+    # result parity: straight registry call, and the copied command text run as a subprocess
+    direct = tmp_path / "direct"
+    registry.run(cmd, {**args, "output_dir": str(direct)})
+    assert tree(direct) == tree(out)
+    via_cli = tmp_path / "cli"
+    ctl.set_options(opts(output_mode="folder", output_dir=str(via_cli), overwrite=True))
+    parts = shlex.split(ctl.command_text()); parts[0] = sys.executable
+    subprocess.run(parts, cwd=Path(__file__).parents[2], check=True, capture_output=True, timeout=60)
+    assert tree(via_cli) == tree(out)
+    assert ctl.convert(confirmed=True) and ctl.wait_idle() and ctl.last_summary == "Converted 8 files. 0 problems."
+    assert tree(via_cli) == tree(out)
+
+
+def test_single_file_run(ctl, samples_copy, tmp_path):
+    ctl.open_paths([str(samples_copy / "sample.csv")]); assert ctl.wait_idle()
+    ctl.set_options(opts(output_mode="folder", output_dir=str(tmp_path / "o")))
+    assert ctl.convert_requests()[0][0] == "convert.file"
+    assert ctl.convert() and ctl.wait_idle()
+    assert ctl.last_summary == "Converted 1 file. 0 problems." and (tmp_path / "o" / "sample.po").is_file()
+
+
+def test_diff_after_convert(ctl, samples_copy, tmp_path):
+    out = tmp_path / "out"
+    loaded(ctl, samples_copy, output_mode="folder", output_dir=str(out))
+    e = ctl.model.entries[str(samples_copy / "sample.csv")]
+    ctl.focus_path(e.path); assert ctl.wait_idle()
+    assert e.diff["exists"] is False and diff_lines(e.diff)[0] == "No existing file: all 3 rows are new"
+    assert ctl.convert() and ctl.wait_idle()
+    ctl.focus_path(e.path); assert ctl.wait_idle()
+    assert e.diff["exists"] is True and diff_lines(e.diff) == ["0 new · 0 changed · 0 removed · 3 unchanged"]
+
+
+def test_diff_lines_format():
+    d = {"exists": True, "added": {"count": 1, "keys": ["A,x"]}, "removed": {"count": 1, "keys": ["A,z"]},
+         "changed": {"count": 1, "items": [{"key": "A,y", "fields": ["source", "translation"]}]}, "unchanged": 1185}
+    assert diff_lines(d) == ["1 new · 1 changed · 1 removed · 1,185 unchanged", "+ A,x", "~ A,y (source, translation)", "- A,z"]
+    assert diff_lines({"error": "boom"}) == ["Could not compare: boom"]
