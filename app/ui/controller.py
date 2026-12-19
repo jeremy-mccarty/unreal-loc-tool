@@ -1,10 +1,12 @@
 """Controller: owns the file model and talks to the registry (always through the module attribute `registry.run`)."""
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from PySide6.QtCore import QCoreApplication, QObject, QThread, Signal
 
 import app.agent.commands  # noqa: F401  (registers the commands)
+from app.agent.cli_text import render_command
+from app.core.convert import output_path_for
 from app.ui import theme as themes
 from app.ui import workers
 from app.ui.dropzone import classify
@@ -18,6 +20,10 @@ class Options:
     output_dir: str = ""
     skip_errors: bool = True
     overwrite: bool = False
+
+
+def _bool(v, default):
+    return default if v is None else (v if isinstance(v, bool) else str(v).lower() == "true")
 
 
 class Controller(QObject):
@@ -34,7 +40,10 @@ class Controller(QObject):
         self.model = FileModel(themes.load_theme(), self)
         self.proxy = FileFilterProxy(self)
         self.proxy.setSourceModel(self.model)
-        self.options = Options()
+        st = settings
+        self.options = Options(str(st.value("output_mode", "beside") or "beside"), str(st.value("output_dir", "") or ""),
+                               _bool(st.value("skip_errors"), True), _bool(st.value("overwrite"), False))
+        self.model.overwrite = self.options.overwrite
         self.phase = "empty"        # empty | scanning | checking | loaded | converting | done
         self.pending = 0            # outstanding async jobs
         self.focus: FileEntry | None = None
@@ -161,8 +170,51 @@ class Controller(QObject):
                 self.focus_path(min(self.model.entries.values(), key=lambda e: e.rel).path)
         self.changed.emit()
 
+    # ---- options, requests, command text
+    def set_options(self, opts):
+        self.options = opts
+        st = self.settings
+        st.setValue("output_mode", opts.output_mode); st.setValue("output_dir", opts.output_dir)
+        st.setValue("skip_errors", opts.skip_errors); st.setValue("overwrite", opts.overwrite)
+        self.refresh_outputs()
+        self.model.set_overwrite(opts.overwrite)
+        self.changed.emit()
+
+    def output_dir_for(self, entry):
+        """None = beside the source; folder mode keeps the subfolder structure like convert.batch."""
+        o = self.options
+        if o.output_mode != "folder" or not o.output_dir:
+            return None
+        return str(Path(o.output_dir) / PurePosixPath(entry.rel).parent)
+
     def refresh_outputs(self, entry=None):
-        pass   # B5
+        for e in ([entry] if entry else list(self.model.entries.values())):
+            out, _ = output_path_for(e.path, self.output_dir_for(e))
+            e.output, e.output_exists = str(out), out.is_file()
+            if entry is None:
+                self.model.refresh(e)
+
+    def convert_requests(self) -> list:
+        o = self.options
+        picked = [e for e in self.model.checked_entries()
+                  if not (o.skip_errors and e.state == "error") and (o.overwrite or not e.output_exists)]
+        picked.sort(key=lambda e: e.rel)
+        roots: dict = {}
+        for e in picked:
+            roots.setdefault(e.root, []).append(e)
+        folder_mode = o.output_mode == "folder" and bool(o.output_dir)
+        reqs = []
+        for root, es in roots.items():
+            if len(es) == 1:
+                d = self.output_dir_for(es[0])
+                reqs.append(("convert.file", {"input": es[0].path, **({"output_dir": d} if d else {})}))
+            else:
+                reqs.append(("convert.batch", {"folder": root, "targets": [e.path for e in es],
+                                               **({"output_dir": o.output_dir} if folder_mode else {})}))
+        return reqs
+
+    def command_text(self) -> str:
+        return "\n".join(render_command(c, a) for c, a in self.convert_requests())
 
     # ---- selection / focus
     def select_all(self):
