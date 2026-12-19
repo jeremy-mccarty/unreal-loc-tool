@@ -30,3 +30,4 @@ release/
 Thumbs.db
 setup_env.sh
 build.sh
+.pytest_cache/
