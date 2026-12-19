@@ -50,7 +50,7 @@ def palette(t):
                       (QPalette.Button, "panel.bg"), (QPalette.WindowText, "panel.fg"), (QPalette.Text, "input.fg"),
                       (QPalette.ButtonText, "panel.fg"), (QPalette.ToolTipBase, "panel.bg"), (QPalette.ToolTipText, "panel.fg"),
                       (QPalette.Highlight, "selection.bg"), (QPalette.HighlightedText, "panel.fg"),
-                      (QPalette.PlaceholderText, "text.dim")):
+                      (QPalette.PlaceholderText, "text.dim"), (QPalette.Link, "link"), (QPalette.LinkVisited, "link")):
         pal.setColor(role, t.color(key))
     return pal
 
@@ -119,7 +119,7 @@ QPushButton[seg="first"] {{ border-top-left-radius: {r}px; border-bottom-left-ra
 QPushButton[seg="last"] {{ border-top-right-radius: {r}px; border-bottom-right-radius: {r}px; }}
 QLabel[link="true"] {{ color: {g('link')}; }}
 QLabel[tone="ok"] {{ color: {g('ok')}; }} QLabel[tone="warn"] {{ color: {g('warn')}; }} QLabel[tone="err"] {{ color: {g('err')}; }}
-QLabel[mono="true"] {{ font-family: {mono}; }} QLabel[dim="true"] {{ color: {g('text.dim')}; }}
+QLabel[mono="true"], QLineEdit[mono="true"] {{ font-family: {mono}; }} QLabel[dim="true"] {{ color: {g('text.dim')}; }}
 QTreeView {{ background: {g('input.bg')}; border: 1px solid {g('panel.border')}; }}
 QTreeView::item:selected {{ background: {g('selection.bg')}; color: {g('panel.fg')}; }}
 QPushButton:focus, QLineEdit:focus, QTreeView:focus {{ border: 2px solid {g('accent')}; }}
