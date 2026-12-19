@@ -1,0 +1,74 @@
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+
+import polib
+
+from app.core.errors import LocError
+from app.core.escape import po_escape
+from app.core.model import Row, issue
+
+_LOC = re.compile(r"^SourceLocation:\s*(.*)$")
+
+
+def read_po(path):  # -> (rows, warnings)
+    if not Path(path).is_file():
+        raise LocError("not_found", f"file not found: {path}")
+    try:
+        po = polib.pofile(str(path), encoding="utf-8-sig")
+    except (OSError, ValueError) as exc:
+        raise LocError("bad_format", f"{path}: {exc}") from exc
+    rows, noctx, plural, fuzzy = [], [], [], []
+    for e in po:
+        if e.obsolete:
+            continue
+        if e.msgctxt is None:
+            ns, key = "", e.msgid
+            noctx.append(key)
+        elif "," in e.msgctxt:
+            ns, key = e.msgctxt.split(",", 1)
+        else:
+            ns, key = "", e.msgctxt
+        loc = ""
+        for line in (e.comment or "").splitlines():
+            m = _LOC.match(line.strip())
+            if m:
+                loc = m.group(1).strip()
+        if not loc and e.occurrences:
+            loc = " ".join(p if not n else f"{p}:{n}" for p, n in e.occurrences)
+        tr = e.msgstr
+        if e.msgid_plural:
+            plural.append(f"{ns},{key}")
+            tr = e.msgstr_plural.get(0, "")
+        if "fuzzy" in e.flags:
+            fuzzy.append(f"{ns},{key}")
+        rows.append(Row(ns, key, e.msgid, tr, loc))
+    warns = [issue(c, m, k) for c, m, k in (
+        ("no_msgctxt", "entries without msgctxt: key taken from msgid", noctx),
+        ("plural", "plural entries: only msgstr[0] kept", plural),
+        ("fuzzy", "fuzzy entries kept as translated", fuzzy)) if k]
+    return rows, warns
+
+
+def render_po(rows, language, project_name="Unreal Project", now=None) -> str:
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is not None:
+        now = now.astimezone(timezone.utc)
+    out = ['msgid ""', 'msgstr ""', f'"Project-Id-Version: {po_escape(project_name)}\\n"',
+           '"Content-Type: text/plain; charset=UTF-8\\n"', '"Content-Transfer-Encoding: 8bit\\n"',
+           f'"Language: {po_escape(language)}\\n"',
+           f'"POT-Creation-Date: {now.strftime("%Y-%m-%d %H:%M+0000")}\\n"', ""]
+    for r in rows:
+        out.append(f"#. Key: {r.key}")
+        if r.location:
+            out += [f"#. SourceLocation: {r.location}", f"#: {r.location}"]
+        out += [f'msgctxt "{po_escape(r.ident())}"', f'msgid "{po_escape(r.source)}"',
+                f'msgstr "{po_escape(r.translation)}"', ""]
+    return "\n".join(out) + "\n"
+
+
+def write_po(path, rows, language, project_name="Unreal Project", now=None):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(render_po(rows, language, project_name, now))
