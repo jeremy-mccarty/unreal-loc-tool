@@ -1,3 +1,4 @@
+import os
 import unittest
 from app.unreal_loc_tool import build_batch_output_path
 
@@ -8,7 +9,7 @@ class TestBuildBatchOutputPath(unittest.TestCase):
 
     def test_po_output(self):
         out = build_batch_output_path('file.po', 'output')
-        self.assertEqual(out, 'output/file.csv')
+        self.assertEqual(out, os.path.join('output', 'file.csv'))
 
     def test_unsupported(self):
         with self.assertRaises(ValueError):
