@@ -21,3 +21,11 @@ def read_any(path):
         return kind, read_csv(path), []
     rows, warns = read_po(path)
     return kind, rows, warns
+
+
+def read_rows(path, offset=0, limit=100) -> dict:
+    if offset < 0 or limit < 1:
+        raise LocError("invalid_params", "offset must be >= 0 and limit >= 1")
+    kind, rows, warns = read_any(path)
+    return {"path": str(path), "kind": kind, "total": len(rows), "offset": offset,
+            "rows": [r.to_dict() for r in rows[offset:offset + limit]], "warnings": warns}
