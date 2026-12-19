@@ -4,6 +4,7 @@ from pathlib import Path
 
 import polib
 
+from app.core.atomic import atomic_write_text
 from app.core.errors import LocError
 from app.core.escape import po_escape
 from app.core.model import Row, has_unsafe_chars, issue
@@ -86,7 +87,4 @@ def render_po(rows, language, project_name="Unreal Project", now=None) -> str:
 
 def write_po(path, rows, language, project_name="Unreal Project", now=None):
     text = render_po(rows, language, project_name, now)
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
+    atomic_write_text(path, text, newline="\n")

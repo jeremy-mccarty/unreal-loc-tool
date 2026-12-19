@@ -1,6 +1,8 @@
 import csv
+import io
 from pathlib import Path
 
+from app.core.atomic import atomic_write_text
 from app.core.errors import LocError
 from app.core.model import COLUMNS, Row
 
@@ -41,11 +43,10 @@ def read_csv(path) -> list[Row]:
 
 
 def write_csv(path, rows):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=COLUMNS)
-        w.writeheader()
-        for r in rows:
-            w.writerow({"Namespace": r.namespace, "Key": r.key, "Source": r.source,
-                        "Translation": r.translation, "SourceLocation": r.location})
+    buf = io.StringIO(newline="")
+    w = csv.DictWriter(buf, fieldnames=COLUMNS)
+    w.writeheader()
+    for r in rows:
+        w.writerow({"Namespace": r.namespace, "Key": r.key, "Source": r.source,
+                    "Translation": r.translation, "SourceLocation": r.location})
+    atomic_write_text(path, buf.getvalue(), newline="")
