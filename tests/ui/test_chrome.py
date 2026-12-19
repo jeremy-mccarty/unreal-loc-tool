@@ -63,3 +63,134 @@ def test_dialogs_construct(qtbot):
     d = dialogs.ShortcutsDialog(); qtbot.addWidget(d)
     assert d.table.rowCount() > 10
     assert "MIT" in dialogs.about_text()
+
+
+# ---- live window -------------------------------------------------------------------------
+import pytest
+from PySide6.QtCore import Qt, qInstallMessageHandler
+from PySide6.QtGui import QKeySequence
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import (QApplication, QCheckBox, QDockWidget, QLineEdit, QPushButton, QRadioButton, QTreeView)
+
+from app.ui.main_window import MainWindow
+
+
+@pytest.fixture
+def win(qtbot):
+    w = MainWindow()
+    qtbot.addWidget(w)
+    w.show()
+    return w
+
+
+def test_menu_titles_in_order(win):
+    assert [a.text().replace("&", "") for a in win.menuBar().actions()] == ["File", "Edit", "View", "Help"]
+
+
+def test_menus_have_unique_mnemonics(win):
+    tops = [a.text() for a in win.menuBar().actions()]
+    assert len(set(_mnemonics(tops))) == 4
+    for a in win.menuBar().actions():
+        ms = _mnemonics([x.text() for x in a.menu().actions() if not x.isSeparator()])
+        assert len(ms) == len(set(ms)), (a.text(), ms)
+
+
+def test_top_level_mnemonic_is_alt_letter(win):
+    for a in win.menuBar().actions():
+        letter = a.text().split("&")[1][0]
+        assert QKeySequence.mnemonic(a.text()) == QKeySequence(f"Alt+{letter.upper()}")
+
+
+def test_alt_key_opens_menu(win, qtbot):
+    # best effort: Alt key events can be unreliable offscreen; the mnemonic assertion above is the hard check
+    win.activateWindow()
+    qtbot.keyClick(win.menuBar(), Qt.Key_F, Qt.AltModifier)
+    act = win.menuBar().activeAction()
+    if act is None:
+        pytest.skip("offscreen platform did not deliver Alt+F to the menu bar")
+    assert act.text().replace("&", "") == "File"
+
+
+def test_docks_features_and_toggle(win):
+    docks = win.findChildren(QDockWidget)
+    assert {d.objectName() for d in docks} == {"outputDock", "detailsDock", "problemsDock"}
+    for d in docks:
+        f = d.features()
+        assert (f & QDockWidget.DockWidgetFeature.DockWidgetMovable and f & QDockWidget.DockWidgetFeature.DockWidgetFloatable
+                and f & QDockWidget.DockWidgetFeature.DockWidgetClosable)
+        assert d.isVisible()
+        d.toggleViewAction().trigger()
+        assert not d.isVisible()
+        d.toggleViewAction().trigger()
+        assert d.isVisible()
+
+
+def test_reset_layout_restores(win):
+    for d in win.docks.values():
+        d.hide()
+    win.reset_layout()
+    assert all(d.isVisible() for d in win.docks.values())
+
+
+def test_geometry_and_state_persist(qtbot):
+    w = MainWindow(); qtbot.addWidget(w); w.show()
+    w.problems_panel.hide()
+    w.set_zoom(13)
+    w.close()
+    w2 = MainWindow(); qtbot.addWidget(w2); w2.show()
+    assert not w2.problems_panel.isVisible()
+    assert w2.zoom == 13
+
+
+def test_zoom_actions(win):
+    base = win.zoom
+    win.actions["zoom_in"].trigger(); assert win.zoom == base + 1
+    win.actions["zoom_reset"].trigger(); assert win.zoom == base
+    for _ in range(20):
+        win.actions["zoom_out"].trigger()
+    assert win.zoom == 8
+
+
+def test_qss_parses_cleanly(qtbot):
+    msgs = []
+    old = qInstallMessageHandler(lambda t, c, m: msgs.append(m))
+    try:
+        w = MainWindow(); qtbot.addWidget(w); w.show(); w.grab()
+    finally:
+        qInstallMessageHandler(old)
+    assert [m for m in msgs if "stylesheet" in m.lower() or "parse" in m.lower()] == []
+
+
+def test_status_bar_and_settings_isolated(win, tmp_path):
+    assert win.status_right in win.statusBar().children() or win.status_right.parent() is not None
+    assert win.settings.fileName().startswith(str(tmp_path / "cfg"))
+
+
+def test_every_action_has_key_and_command(win):
+    from app.ui.actions import ACTIONS
+    for k, a in win.actions.items():
+        assert a.property("key") == k and a.property("command") == ACTIONS[k].command
+
+
+def test_accessible_names(win):
+    for cls in (QPushButton, QLineEdit, QTreeView, QCheckBox, QRadioButton):
+        for w in win.findChildren(cls):
+            if cls is QLineEdit and w.parent() is not None and w.parent().metaObject().className() == "QLineEdit":
+                continue  # internal clear-button helpers
+            assert w.accessibleName(), (cls.__name__, w.objectName(), getattr(w, "text", lambda: "")())
+
+
+def test_tab_order_loose(win):
+    win.activateWindow()
+    chain, w = [], win.filter_edit
+    seen = set()
+    for _ in range(200):
+        if w is None or id(w) in seen:
+            break
+        seen.add(id(w))
+        chain.append(w)
+        w = w.nextInFocusChain()
+    names = [x.accessibleName() for x in chain]
+    assert names[0] == "Filter files"
+    assert names.index("Files") > 0
+    assert "Convert" in names and names.index("Convert") > names.index("Overwrite existing files")
