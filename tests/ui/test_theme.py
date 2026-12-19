@@ -54,3 +54,10 @@ def test_qss_rules_and_parses(qtbot):
 def test_with_size():
     assert T.with_size(99).get("font.size") == 18
     assert T.with_size(1).get("font.size") == 8
+
+
+def test_qss_has_indicator_rules():
+    q = theme.build_qss(theme.load_theme())
+    for sel in ("QTreeView::indicator", "QCheckBox::indicator", "QRadioButton::indicator",
+                "::indicator:checked", "::indicator:unchecked", "::indicator:indeterminate"):
+        assert sel in q

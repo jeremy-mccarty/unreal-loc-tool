@@ -122,6 +122,13 @@ QLabel[tone="ok"] {{ color: {g('ok')}; }} QLabel[tone="warn"] {{ color: {g('warn
 QLabel[mono="true"], QLineEdit[mono="true"] {{ font-family: {mono}; }} QLabel[dim="true"] {{ color: {g('text.dim')}; }}
 QTreeView {{ background: {g('input.bg')}; border: 1px solid {g('panel.border')}; }}
 QTreeView::item:selected {{ background: {g('selection.bg')}; color: {g('panel.fg')}; }}
+QTreeView::indicator, QCheckBox::indicator, QRadioButton::indicator {{ width: 13px; height: 13px; background: {g('input.bg')};
+  border: 1px solid {g('text.dim')}; border-radius: {min(r, 3)}px; }}
+QRadioButton::indicator {{ border-radius: 7px; }}
+QTreeView::indicator:hover, QCheckBox::indicator:hover, QRadioButton::indicator:hover {{ border-color: {g('accent')}; }}
+QTreeView::indicator:checked, QCheckBox::indicator:checked, QRadioButton::indicator:checked {{ background: {g('accent')}; border: 1px solid {g('accent')}; }}
+QTreeView::indicator:indeterminate, QCheckBox::indicator:indeterminate {{ background: {g('panel.border')}; border: 1px solid {g('accent')}; }}
+QTreeView::indicator:unchecked, QCheckBox::indicator:unchecked, QRadioButton::indicator:unchecked {{ background: {g('input.bg')}; }}
 QPushButton:focus, QLineEdit:focus, QTreeView:focus {{ border: 2px solid {g('accent')}; }}
 QCheckBox:focus, QRadioButton:focus {{ border: 1px solid {g('accent')}; }}
 """
