@@ -85,3 +85,30 @@ def test_batch_progress_hook(samples_copy, tmp_path):
     assert seen == list(range(1, 9))
     registry.run("convert.batch", {"folder": str(samples_copy), "output_dir": str(tmp_path / "o2")})
     assert seen == list(range(1, 9))
+
+
+def test_tilde_expanded_in_output_dir_and_core(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    src = tmp_path / "a.csv"
+    src.write_text("Namespace,Key,Source,Translation\nA,k,s,t\n", encoding="utf-8")
+    r = run("convert.file", {"input": str(src), "output_dir": "~/o"})
+    assert r["output"] == str(tmp_path / "home" / "o" / "a.po")
+    from app.core import convert_batch, convert_file, plan_outputs
+    from app.core.convert import output_path_for
+    assert output_path_for(src, "~/p")[0] == tmp_path / "home" / "p" / "a.po"
+    assert convert_file(src, "~/q")["output"] == str(tmp_path / "home" / "q" / "a.po")
+    assert convert_batch(tmp_path, "~/r")["files"][0]["output"].startswith(str(tmp_path / "home" / "r"))
+    assert plan_outputs([{"path": str(src), "rel": "a.csv"}], "~/s")[0]["output"] == str(tmp_path / "home" / "s" / "a.po")
+
+
+@pytest.mark.parametrize("cmd,params", [
+    ("convert.file", {"input": ""}), ("convert.file", {"input": "x.csv", "output_dir": ""}),
+    ("convert.batch", {"folder": ""}), ("convert.batch", {"folder": ".", "output_dir": ""}),
+    ("convert.batch", {"folder": ".", "targets": [""]}), ("scan.folder", {"folder": ""}),
+    ("validate.file", {"path": ""}), ("file.rows", {"path": "  "}), ("diff.preview", {"input": "x.csv", "output_dir": ""}),
+])
+def test_empty_path_is_invalid_params(cmd, params, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert code(cmd, params) == "invalid_params"
+    assert list(tmp_path.iterdir()) == []

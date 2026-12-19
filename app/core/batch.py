@@ -8,6 +8,8 @@ from app.core.scan import scan_folder
 
 def convert_batch(folder, output_dir=None, recursive=True, direction="auto", targets=None,
                   project_name="Unreal Project", now=None, progress=None) -> dict:
+    folder = Path(folder).expanduser()
+    output_dir = Path(output_dir).expanduser() if output_dir else None
     scan = scan_folder(folder, recursive, exclude=excluded_output_dir(folder, output_dir))
     items = scan["files"]
     if targets is not None:

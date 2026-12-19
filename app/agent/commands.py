@@ -26,7 +26,11 @@ def batch_progress(cb):
 
 
 def _p(path):
-    return None if path is None else str(Path(path).expanduser())
+    if path is None:
+        return None
+    if not str(path).strip():
+        raise registry.CommandError("invalid_params", "path must not be empty (omit the parameter for the default)")
+    return str(Path(path).expanduser())
 
 
 @command("convert.file", "Convert one .csv to .po or one .po to .csv (by extension); overwrites existing output.",

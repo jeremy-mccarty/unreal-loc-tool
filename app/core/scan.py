@@ -5,7 +5,7 @@ from app.core.errors import LocError
 
 def scan_folder(folder, recursive=True, exclude=None) -> dict:
     """exclude: a folder whose files are left out of the result."""
-    root = Path(folder)
+    root = Path(folder).expanduser()
     if not root.is_dir():
         raise LocError("not_found", f"folder not found: {folder}")
     skip = Path(exclude).resolve() if exclude else None

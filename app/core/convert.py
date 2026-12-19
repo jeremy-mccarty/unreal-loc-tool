@@ -11,13 +11,14 @@ def output_path_for(input_path, output_dir=None):
     """-> (Path, direction)"""
     src = Path(input_path)
     kind = kind_of(src)
-    base = Path(output_dir) if output_dir else src.parent
+    base = Path(output_dir).expanduser() if output_dir else src.parent
     if kind == "csv":
         return base / f"{src.stem}.po", "csv_to_po"
     return base / f"{src.stem}.csv", "po_to_csv"
 
 
 def convert_file(input_path, output_dir=None, project_name="Unreal Project", now=None) -> dict:
+    input_path = Path(input_path).expanduser()
     kind, rows, read_warns = read_any(input_path)
     errors, warnings = row_issues(rows)
     if errors:

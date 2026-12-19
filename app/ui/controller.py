@@ -259,7 +259,7 @@ class Controller(QObject):
         o = self.options
         if o.output_mode != "folder" or not o.output_dir:
             return None
-        return str(Path(o.output_dir) / PurePosixPath(entry.rel).parent)
+        return str(Path(o.output_dir).expanduser() / PurePosixPath(entry.rel).parent)
 
     def refresh_outputs(self, entry=None):
         for e in ([entry] if entry else list(self.model.entries.values())):

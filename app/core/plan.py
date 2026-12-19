@@ -16,6 +16,7 @@ def plan_outputs(entries, output_dir=None) -> list:
     """entries: dicts with "path" and "rel" (path relative to its scan root, "/" separated).
     -> one dict per entry, same order: {"input", "output", "error": None | {"code", "message"}}.
     Errors: output_collision when two inputs map to one output, or an output is itself an input of this plan."""
+    output_dir = Path(output_dir).expanduser() if output_dir else None
     plan = []
     for e in entries:
         src = Path(e["path"])
