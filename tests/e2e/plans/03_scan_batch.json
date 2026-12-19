@@ -1,0 +1,4 @@
+{"name": "03_scan_batch", "description": "Scan the samples, then batch convert into a temp folder (samples untouched).", "steps": [
+  {"cmd": "scan.folder", "params": {"folder": "$ROOT/samples"}, "expect": {"csv": 5, "po": 3}},
+  {"cmd": "convert.batch", "params": {"folder": "$ROOT/samples", "output_dir": "$TMP/b"}, "expect": {"converted": 8, "failed": 0, "files": {"len": 8}}}
+]}

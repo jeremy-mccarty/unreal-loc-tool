@@ -1,0 +1,6 @@
+{"name": "04_validate_diff", "description": "Validate, then diff before and after converting.", "steps": [
+  {"cmd": "validate.file", "params": {"path": "$ROOT/samples/sample.csv"}, "expect": {"ok": true}},
+  {"cmd": "diff.preview", "params": {"input": "$ROOT/samples/sample.csv", "output_dir": "$TMP/d"}, "expect": {"exists": false, "added.count": 3}},
+  {"cmd": "convert.file", "params": {"input": "$ROOT/samples/sample.csv", "output_dir": "$TMP/d"}, "expect": {"rows": 3}},
+  {"cmd": "diff.preview", "params": {"input": "$ROOT/samples/sample.csv", "output_dir": "$TMP/d"}, "expect": {"exists": true, "unchanged": 3, "added.count": 0, "removed.count": 0, "changed.count": 0}}
+]}

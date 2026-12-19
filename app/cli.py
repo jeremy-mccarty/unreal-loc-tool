@@ -99,7 +99,19 @@ def cmd_convert(a):
 
 
 def cmd_plan(a):
-    return fail("failed", "not implemented")
+    from app.agent.plans import Session, run_plan
+    failed = 0
+    for f in a.files:
+        try:
+            plan = json.loads(Path(f).read_text(encoding="utf-8"))
+            name = plan["name"]
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            return fail("bad_request", f"bad plan {f}: {exc}")
+        with Session(f"cli-{name}") as s:
+            fails = run_plan(s, plan)
+        print(json.dumps({"plan": name, "ok": not fails, "failures": fails}, ensure_ascii=False))
+        failed += bool(fails)
+    return 1 if failed else 0
 
 
 def cmd_mcp(a):

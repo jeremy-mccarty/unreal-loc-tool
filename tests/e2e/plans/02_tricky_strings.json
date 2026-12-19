@@ -1,0 +1,5 @@
+{"name": "02_tricky_strings", "description": "Quotes, newlines, backslashes and empty namespaces survive csv -> po -> csv.", "steps": [
+  {"cmd": "convert.file", "params": {"input": "$ROOT/tests/fixtures/tricky.csv", "output_dir": "$TMP/po"}, "expect": {"rows": 10, "direction": "csv_to_po"}},
+  {"cmd": "convert.file", "params": {"input": "$TMP/po/tricky.po", "output_dir": "$TMP/csv"}, "expect": {"rows": 10, "direction": "po_to_csv"}},
+  {"cmd": "file.rows", "params": {"path": "$TMP/csv/tricky.csv"}, "expect": {"total": 10, "rows.0.namespace": "", "rows.1.source": {"contains": "Line1"}, "rows.2.source": "He said \"hi\""}}
+]}

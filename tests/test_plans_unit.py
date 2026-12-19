@@ -1,0 +1,48 @@
+import pytest
+
+from app.agent.plans import _get, _subst, check, run_plan
+
+
+@pytest.mark.parametrize("actual,want,res", [
+    (5, {"gte": 5}, True), (5, {"gte": 6}, False), (5, {"lte": 5}, True), (5, {"gt": 5}, False), (4, {"lt": 5}, True),
+    (5, {"ne": 4}, True), ("abc", {"contains": "b"}, True), ("abc", {"not_contains": "b"}, False),
+    ("abc", {"matches": "^a.c$"}, True), ([1, 2], {"len": 2}, True), ([1], {"len": 2}, False),
+    (3, 3, True), ("a", "b", False)])
+def test_check(actual, want, res):
+    assert check(actual, want) is res
+
+
+def test_get_and_subst():
+    assert _get({"rows": [{"k": 1}, {"k": 2}]}, "rows.1.k") == 2
+    with pytest.raises(IndexError):
+        _get({"rows": []}, "rows.0")
+    assert _subst({"a": ["$ROOT/x", {"b": "$TMP"}], "n": 1}, "/r", "/t") == {"a": ["/r/x", {"b": "/t"}], "n": 1}
+
+
+class Fake:
+    dir = "/tmp/fake"
+
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = []
+
+    def call(self, cmd, params=None):
+        self.calls.append((cmd, params))
+        return self.replies.pop(0)
+
+
+def test_run_plan_pass_and_fail():
+    plan = {"name": "p", "steps": [
+        {"cmd": "a.b", "params": {"path": "$TMP/x"}, "expect": {"n": 3, "rows.0.k": {"contains": "z"}}},
+        {"cmd": "c.d", "expect": {"ok": False, "error.code": "not_found"}},
+        {"cmd": "e.f"}]}
+    s = Fake([{"ok": True, "result": {"n": 3, "rows": [{"k": "xyz"}]}},
+              {"ok": False, "error": {"code": "not_found", "message": "m"}},
+              {"ok": True, "result": {}}])
+    assert run_plan(s, plan) == [] and s.calls[0][1] == {"path": "/tmp/fake/x"}
+    s = Fake([{"ok": True, "result": {"n": 4, "rows": []}},
+              {"ok": True, "result": {}},
+              {"ok": False, "error": {"code": "failed", "message": "m"}}])
+    fails = run_plan(s, plan)
+    assert len(fails) == 5  # n, rows.0 (IndexError), ok, error.code (missing), step 3 ok
+    assert "p step 1 a.b: n expected 3, got 4" in fails[0]

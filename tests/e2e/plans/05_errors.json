@@ -1,0 +1,9 @@
+{"name": "05_errors", "description": "Bad calls return coded errors and the server stays alive.", "steps": [
+  {"cmd": "nope.nope", "expect": {"ok": false, "error.code": "unknown_command"}},
+  {"cmd": "scan.folder", "params": {"folder": 5}, "expect": {"ok": false, "error.code": "invalid_params"}},
+  {"cmd": "scan.folder", "params": {"folder": "$ROOT/samples", "zzz": 1}, "expect": {"ok": false, "error.code": "invalid_params"}},
+  {"cmd": "convert.file", "params": {"input": "$TMP/missing.csv"}, "expect": {"ok": false, "error.code": "not_found"}},
+  {"cmd": "convert.file", "params": {"input": "$TMP/notes.txt"}, "expect": {"ok": false, "error.code": "invalid_params"}},
+  {"cmd": "app.quit", "params": {"x": 1}, "expect": {"ok": false, "error.code": "invalid_params"}},
+  {"cmd": "commands.list", "expect": {"commands": {"len": 8}}}
+]}
