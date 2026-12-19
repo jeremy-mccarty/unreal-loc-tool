@@ -1,0 +1,77 @@
+import json
+import re
+import shutil
+
+import pytest
+
+from app.agent import registry
+from app.agent.registry import CommandError
+from tests.fx import SAMPLES
+
+IDS = {"convert.file", "convert.batch", "scan.folder", "validate.file", "diff.preview", "file.rows", "commands.list", "app.quit"}
+
+
+def run(*a, **k):
+    out = registry.run(*a, **k)
+    json.dumps(out)
+    return out
+
+
+def code(*a, **k):
+    with pytest.raises(CommandError) as e:
+        registry.run(*a, **k)
+    return e.value.code
+
+
+def test_all_ids_and_docs():
+    d = {c["id"]: c for c in registry.describe()}
+    assert IDS <= set(d)
+    assert d["app.quit"]["needs_ctx"] and not d["scan.folder"]["mutates"]
+    assert all(d[i]["doc"] for i in IDS)
+    assert {c["id"] for c in run("commands.list")["commands"]} == set(d)
+
+
+def test_convert_file(tmp_path):
+    r = run("convert.file", {"input": str(SAMPLES / "sample.csv"), "output_dir": str(tmp_path)})
+    assert set(r) == {"input", "output", "direction", "rows", "warnings"}
+    assert r["direction"] == "csv_to_po" and r["rows"] == 3 and (tmp_path / "sample.po").is_file()
+    assert code("convert.file", {"input": str(tmp_path / "x.txt")}) == "invalid_params"
+    assert code("convert.file", {"input": str(tmp_path / "x.csv")}) == "not_found"
+
+
+def test_scan_validate_rows_diff(samples_copy, tmp_path):
+    r = run("scan.folder", {"folder": str(samples_copy)})
+    assert (r["csv"], r["po"]) == (5, 3) and set(r["files"][0]) == {"path", "rel", "kind", "language", "size"}
+    assert code("scan.folder", {"folder": str(tmp_path / "nope")}) == "not_found"
+    csv = str(samples_copy / "sample.csv")
+    v = run("validate.file", {"path": csv})
+    assert v["ok"] and set(v) == {"path", "kind", "ok", "rows", "errors", "warnings"}
+    rows = run("file.rows", {"path": csv, "limit": 2})
+    assert rows["total"] == 3 and len(rows["rows"]) == 2 and set(rows["rows"][0]) == {"namespace", "key", "source", "translation", "location"}
+    d = run("diff.preview", {"input": csv, "output_dir": str(tmp_path)})
+    assert not d["exists"] and d["added"]["count"] == 3
+    assert set(d) == {"input", "output", "exists", "added", "removed", "changed", "unchanged"}
+
+
+def test_batch(samples_copy, tmp_path):
+    r = run("convert.batch", {"folder": str(samples_copy), "output_dir": str(tmp_path / "o")})
+    assert r["converted"] == 8 and r["failed"] == 0 and len(r["files"]) == 8
+    assert code("convert.batch", {"folder": str(samples_copy), "recursive": "yes"}) == "invalid_params"
+    assert code("convert.batch", {"folder": str(samples_copy), "targets": [1]}) == "invalid_params"
+    assert code("convert.batch", {"folder": str(samples_copy), "direction": "x"}) == "invalid_params"
+
+
+def test_quit_without_ctx():
+    assert code("app.quit") == "failed"
+
+    class C:
+        quit = lambda self: None  # noqa: E731
+    assert run("app.quit", ctx=C()) == {"quitting": True}
+
+
+def test_tilde_expansion(monkeypatch, tmp_path):
+    shutil.copy(SAMPLES / "sample.csv", tmp_path / "x.csv")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    r = run("convert.file", {"input": "~/x.csv", "output_dir": "~/out"})
+    assert (tmp_path / "out" / "x.po").is_file() and not re.search("~", r["output"])
