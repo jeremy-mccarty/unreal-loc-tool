@@ -94,7 +94,11 @@ class Control:
         if not isinstance(cmd, str):
             return _error(rid, "bad_request", "'cmd' must be a string"), False
         try:
-            result = self.dispatch(lambda: registry.run(cmd, req.get("params"), self.ctx))
+            run = lambda: registry.run(cmd, req.get("params"), self.ctx)  # noqa: E731
+            registry.load_all()
+            spec = registry.REGISTRY.get(cmd)
+            # only commands that touch the app (ui.*, app.quit) need the GUI thread; pure core work runs on this handler thread
+            result = self.dispatch(run) if spec is not None and spec.needs_ctx else run()
             return {"id": rid, "ok": True, "result": result}, False
         except registry.CommandError as exc:
             return _error(rid, exc.code, exc.message), False

@@ -118,7 +118,7 @@ def cmd_plan(a):
 
 def cmd_mcp(a):
     from app.agent import mcp
-    mcp.serve(mcp.Backend(connect=a.connect, control_file=a.control_file))
+    mcp.serve(mcp.Backend(connect=a.connect, control_file=a.control_file, timeout=a.timeout))
     return 0
 
 
@@ -126,9 +126,10 @@ def cmd_send(a):
     from app.agent import client
     try:
         params = _load_params(a.params)
-        reply = client.call(a.command, params, conn=client.discover(a.control_file))
+        reply = client.call(a.command, params, conn=client.discover(a.control_file), timeout=a.timeout)
     except (ConnectionError, ValueError) as exc:
-        return fail("no_app" if isinstance(exc, ConnectionError) else "bad_request", str(exc))
+        code = "timeout" if isinstance(exc, client.ControlTimeout) else "no_app" if isinstance(exc, ConnectionError) else "bad_request"
+        return fail(code, str(exc))
     emit(reply)
     return 0 if reply.get("ok") and not exit_code(reply.get("result")) else 1
 
@@ -177,10 +178,12 @@ def build_parser():
     p = sub.add_parser("mcp", help="stdio MCP server")
     p.add_argument("--connect", action="store_true", help="bridge to a running serve process instead of running headless")
     p.add_argument("--control-file")
+    p.add_argument("--timeout", type=float, default=30, help="seconds to wait for each reply when bridging (default 30)")
     p = sub.add_parser("send", help="send one command to a running serve process")
     p.add_argument("command")
     p.add_argument("--params", help="JSON object")
     p.add_argument("--control-file")
+    p.add_argument("--timeout", type=float, default=30, help="seconds to wait for the reply (default 30)")
     p = sub.add_parser("serve", help="run the authenticated loopback control channel until app.quit")
     p.add_argument("--control-file")
     return ap

@@ -22,19 +22,19 @@ python -m app.cli run convert.file --params '{"input":"samples/sample.csv","outp
 python -m app.cli batch --actions actions.json [--keep-going]     # [{"cmd": ..., "params": {...}}]; stops at first failure
 python -m app.cli convert PATH [--out-dir D] [--project-name N] [--overwrite]   # file -> convert.file, folder -> convert.batch
 python -m app.cli plan tests/e2e/plans/*.json
-python -m app.cli mcp [--connect] [--control-file PATH]
-python -m app.cli serve [--control-file PATH]  /  send CMD [--params JSON] [--control-file PATH]
+python -m app.cli mcp [--connect] [--control-file PATH] [--timeout S]
+python -m app.cli serve [--control-file PATH]  /  send CMD [--params JSON] [--control-file PATH] [--timeout S]
 ```
 
 Error shape: `{"ok": false, "error": {"code", "message"}}`. Codes: `unknown_command`, `invalid_params`, `not_found`, `bad_format`,
-`duplicate_key`, `invalid_key`, `failed`; control channel also `unauthorized`, `bad_request`; MCP also `no_app`; per-file in
+`duplicate_key`, `invalid_key`, `failed`; control channel also `unauthorized`, `bad_request`; `send`/MCP also `no_app` (cannot reach the app) and `timeout` (reached it, no reply in `--timeout` seconds, default 30; the command may still be running); per-file in
 batch results `output_collision`. Warnings and errors inside results are issues: `{"code","message","count","keys":[<=10]}`.
 
 ## GUI process
 
 `python -m app.main --control [--control-file P]` opens the window and the same control channel as `serve`. It prints JSON
-with the discovery path on stdout (`{"control_file": ...}`); protocol and security are as below. Every command runs on the Qt
-main thread. Other flags: `--open PATH` (open a folder or file at startup), `--screenshot PNG` (render the window and exit
+with the discovery path on stdout (`{"control_file": ...}`); protocol and security are as below. `ui.*` commands and `app.quit` run on the Qt
+main thread; pure commands (`convert.*`, `scan.folder`, ...) run on the connection's own thread so the window stays responsive. Other flags: `--open PATH` (open a folder or file at startup), `--screenshot PNG` (render the window and exit
 0 on success), `--size WxH` (default `1100x720`). `python -m app.cli list` shows no `ui.*` commands: they need a running GUI
 (reach them with `send` or a GUI plan).
 

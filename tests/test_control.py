@@ -123,3 +123,47 @@ def test_serve_process(tmp_path):
 def test_send_no_app(tmp_path):
     r = run_cli("send", "commands.list", "--control-file", str(tmp_path / "none.json"))
     assert r.returncode == 1 and json.loads(r.stderr)["error"]["code"] == "no_app"
+
+
+# ---- review F13 / F14
+def test_pure_commands_skip_dispatch_ctx_commands_use_it(tmp_path):
+    seen = []
+
+    def disp(fn):
+        seen.append(1)
+        return fn()
+    c = Control(object(), str(tmp_path / "c.json"), dispatch=disp)
+    try:
+        r, _ = req(c, id=1, token=c.token, cmd="scan.folder", params={"folder": str(SAMPLES)})
+        assert r["ok"] and seen == []
+        r, _ = req(c, id=2, token=c.token, cmd="commands.list")
+        assert r["ok"] and seen == []
+        r, _ = req(c, id=3, token=c.token, cmd="app.quit")     # needs_ctx: goes through dispatch (ctx here has no quit)
+        assert seen == [1] and not r["ok"]
+    finally:
+        c.close()
+
+
+def _silent_server(tmp_path):
+    srv = socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(5)
+    conn = {"host": "127.0.0.1", "port": srv.getsockname()[1], "token": "t", "pid": 1}
+    f = tmp_path / "silent.json"; f.write_text(json.dumps(conn))
+    return srv, conn, f
+
+
+def test_client_timeout_is_distinct_from_unreachable(tmp_path):
+    srv, conn, f = _silent_server(tmp_path)
+    try:
+        with pytest.raises(client.ControlTimeout) as ei:
+            client.call("commands.list", conn=conn, timeout=0.3)
+        assert "may still be running" in str(ei.value) and isinstance(ei.value, ConnectionError)
+        r = run_cli("send", "commands.list", "--control-file", str(f), "--timeout", "0.3")
+        err = json.loads(r.stderr)["error"]
+        assert r.returncode == 1 and err["code"] == "timeout" and "may still be running" in err["message"]
+    finally:
+        srv.close()
+    with pytest.raises(ConnectionError) as ei:
+        client.call("commands.list", conn=conn, timeout=0.3)
+    assert not isinstance(ei.value, client.ControlTimeout) and "cannot reach" in str(ei.value)
+    r = run_cli("send", "commands.list", "--control-file", str(f), "--timeout", "0.3")
+    assert json.loads(r.stderr)["error"]["code"] == "no_app"

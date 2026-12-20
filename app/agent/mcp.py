@@ -29,15 +29,15 @@ def tools() -> list:
 class Backend:
     """call(cmd_id, params) -> (ok, result | {"code", "message"})"""
 
-    def __init__(self, connect=False, control_file=None):
-        self.connect, self.control_file = connect, control_file
+    def __init__(self, connect=False, control_file=None, timeout=30):
+        self.connect, self.control_file, self.timeout = connect, control_file, timeout
 
     def call(self, cmd_id, params):
         if self.connect:
             try:
-                reply = client.call(cmd_id, params, conn=client.discover(self.control_file))
+                reply = client.call(cmd_id, params, conn=client.discover(self.control_file), timeout=self.timeout)
             except ConnectionError as exc:
-                return False, {"code": "no_app", "message": str(exc)}
+                return False, {"code": "timeout" if isinstance(exc, client.ControlTimeout) else "no_app", "message": str(exc)}
             return (True, reply["result"]) if reply["ok"] else (False, reply["error"])
         from app.agent import headless
         try:

@@ -10,6 +10,11 @@ from pathlib import Path
 _ids = itertools.count(1)
 
 
+class ControlTimeout(ConnectionError):
+    """The app was reached but did not reply in time (the command may still be running). Not the same as unreachable."""
+    code = "timeout"
+
+
 def default_path() -> Path:
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     uid = os.getuid() if hasattr(os, "getuid") else getpass.getuser()
@@ -33,7 +38,11 @@ def call(cmd, params=None, conn=None, timeout=30) -> dict:
     conn = conn or discover()
     req = {"id": next(_ids), "token": conn["token"], "cmd": cmd, "params": params or {}}
     try:
-        with socket.create_connection((conn["host"], conn["port"]), timeout=timeout) as s:
+        s = socket.create_connection((conn["host"], conn["port"]), timeout=timeout)
+    except OSError as exc:
+        raise ConnectionError(f"cannot reach Unreal Localization Tool at {conn['host']}:{conn['port']}: {exc}") from None
+    try:
+        with s:
             s.sendall(json.dumps(req).encode() + b"\n")
             buf = b""
             while not buf.endswith(b"\n"):
@@ -41,6 +50,9 @@ def call(cmd, params=None, conn=None, timeout=30) -> dict:
                 if not chunk:
                     break
                 buf += chunk
+    except TimeoutError:
+        raise ControlTimeout(f"timed out after {timeout:g}s waiting for Unreal Localization Tool to answer {cmd}; "
+                             "the command may still be running (raise --timeout)") from None
     except OSError as exc:
         raise ConnectionError(f"cannot reach Unreal Localization Tool at {conn['host']}:{conn['port']}: {exc}") from None
     if not buf:
