@@ -234,6 +234,7 @@ def test_discovery_not_written_through_symlink(tmp_path):
         c.close()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX-only: uid/mode check and SIGTERM semantics")
 def test_default_dir_checked(tmp_path, monkeypatch):
     import tempfile
     monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
@@ -275,6 +276,7 @@ def test_close_leaves_foreign_discovery_file(tmp_path):
     assert p.exists()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX-only: uid/mode check and SIGTERM semantics")
 def test_serve_removes_discovery_file_on_sigterm(tmp_path):
     import signal
     f = tmp_path / "ctl" / "c.json"
