@@ -14,7 +14,7 @@ WAIT = {"type": "boolean", "description": "Wait until background work finished (
 SHIFT = {"type": "boolean", "description": "Shift held (add instead of replace)"}
 CHIPS = ["all", "csv_po", "po_csv", "attention"]
 ALLOWED_ACTIONS = ("view_output", "view_details", "view_problems", "tab_details", "tab_changes", "zoom_in", "zoom_out",
-                   "zoom_reset", "reset_layout", "select_all", "deselect_all", "select_ready", "refresh", "fullscreen")
+                   "tab_preview", "wrap", "find_preview", "zoom_reset", "reset_layout", "select_all", "deselect_all", "select_ready", "refresh", "fullscreen")
 WAIT_MS = 60000
 
 
@@ -211,6 +211,19 @@ def ui_action(win, name):
     return {"enabled": act.isEnabled(), "checked": act.isChecked() if act.isCheckable() else False}
 
 
+def _preview(win):
+    p = win.preview
+    return {"path": p.path, "total_lines": p.total, "truncated": p.truncated, "wrap": p.wrap(),
+            "visible": win.tabs.currentWidget() is p, "find": p.find_state()}
+
+
+@command("ui.preview", "GUI: the Preview tab's state (path, total_lines, truncated, wrap, visible, find) as JSON (read-only).",
+         {"wait": WAIT}, mutates=False, needs_ctx=True)
+def ui_preview(win, wait=True):
+    _wait(win, wait)
+    return _preview(win)
+
+
 @command("ui.state", "GUI: everything visible in the window as JSON (read-only).", mutates=False, needs_ctx=True)
 def ui_state(win):
     win.sync()
@@ -230,7 +243,7 @@ def ui_state(win):
         "dropzone": {"state": z.property("state"), "compact": bool(z.property("compact")), "title": z.title.text(), "sub": z.sub.text()},
         "docks": {"output": not win.output_panel.isHidden(), "details": not win.details_panel.isHidden(),
                   "problems": not win.problems_panel.isHidden()},
-        "zoom": win.zoom, "banner": win.banner.text() if win.banner.isVisibleTo(win) else "", "window": [win.width(), win.height()],
+        "zoom": win.zoom, "preview": _preview(win), "banner": win.banner.text() if win.banner.isVisibleTo(win) else "", "window": [win.width(), win.height()],
     }, default=str))
 
 

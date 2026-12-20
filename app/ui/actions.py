@@ -32,6 +32,9 @@ _T = [
     A("view_problems", "&Problems"),
     A("tab_details", "Details Tab", "Ctrl+1"),            # shortcut only, not in a menu (functionality.md: "Ctrl+1 = Details tab")
     A("tab_changes", "&Changes Tab", "Ctrl+2"),
+    A("tab_preview", "Show Pre&view Tab", "Ctrl+3", "file.preview"),
+    A("wrap", "&Word Wrap", checkable=True),
+    A("find_preview", "Find in Pre&view", "Ctrl+Shift+F", "file.preview"),
     A("refresh", "Re&fresh", "F5", "scan.folder"),
     A("zoom_in", "Zoom &In", "Ctrl++, Ctrl+="),
     A("zoom_out", "Zoom &Out", "Ctrl+-"),
@@ -46,8 +49,8 @@ ACTIONS: dict = {a.key: a for a in _T}
 
 MENUS: list = [
     ("&File", ["open_file", "open_folder", "open_recent", None, "convert", "show_output", None, "quit"]),
-    ("&Edit", ["select_all", "deselect_all", "select_ready", None, "copy_command", "filter", None, "prefs"]),
-    ("&View", ["view_output", "view_details", "view_problems", None, "tab_changes", "refresh", None,
+    ("&Edit", ["select_all", "deselect_all", "select_ready", None, "copy_command", "filter", "find_preview", None, "prefs"]),
+    ("&View", ["view_output", "view_details", "view_problems", None, "tab_changes", "tab_preview", "wrap", "refresh", None,
                "zoom_in", "zoom_out", "zoom_reset", "reset_layout", "fullscreen"]),
     ("&Help", ["shortcuts", "docs", "about"]),
 ]

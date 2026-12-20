@@ -12,6 +12,7 @@ from app.ui.controller import Controller, Options, diff_lines
 from app.ui.dialogs import PreferencesDialog, ShortcutsDialog, REPO_URL, about_text, confirm_replace
 from app.ui.dropzone import DropZone
 from app.ui.icon import app_icon
+from app.ui.preview import PreviewPanel
 from app.ui.panels import DetailsPanel, FilterBar, OutputRunPanel, ProblemsPanel
 from app.ui.file_model import GLYPH, ROLE, run_summary, status_right, status_text
 from app.ui.settings import clear_recent, get_recent, make_settings
@@ -86,6 +87,9 @@ class MainWindow(QMainWindow):
         ll.addWidget(self.tree, 1)
         self.stack.addWidget(empty); self.stack.addWidget(loaded)
         self.tabs.addTab(self.stack_host, "Files")
+        self.preview = PreviewPanel(self.theme)
+        self.preview.set_wrap(str(self.settings.value("preview_wrap", "false")).lower() == "true")
+        self.tabs.addTab(self.preview, "Preview")
         self.setCentralWidget(self.tabs)
 
         # docks
@@ -102,6 +106,7 @@ class MainWindow(QMainWindow):
         self.actions = build_actions(self)
         build_menus(self, self.actions)
         self.refresh_recent()
+        self.actions["wrap"].setChecked(self.preview.wrap())
         bar = self.addToolBar("Main"); bar.setObjectName("mainToolBar"); bar.setMovable(False)
         for k in ("open_folder", "open_file", "convert"):
             bar.addAction(self.actions[k])
@@ -146,6 +151,8 @@ class MainWindow(QMainWindow):
         QToolTip.setPalette(themes.palette(t))
         self.setPalette(themes.palette(t))
         self.setStyleSheet(themes.build_qss(t))
+        if hasattr(self, "preview"):
+            self.preview.set_theme(t)
         if hasattr(self, "controller"):
             self.controller.model.theme = t
             for e in self.controller.model.entries.values():
@@ -174,7 +181,7 @@ class MainWindow(QMainWindow):
 
     def _tab_order(self):
         o, d, p = self.output_panel, self.details_panel, self.problems_panel
-        chain = [self.filter_edit, *self.filter_bar.buttons, *self.filter_bar.links, self.tree, d.tabs, p.tabs,
+        chain = [self.filter_edit, *self.filter_bar.buttons, *self.filter_bar.links, self.tree, self.preview.editor, d.tabs, p.tabs,
                  o.rb_beside, o.rb_folder, o.path, o.btn_choose, o.skip, o.overwrite, o.btn_convert, o.toggle_cmd, o.btn_copy]
         for a, b in zip(chain, chain[1:]):
             QWidget.setTabOrder(a, b)
@@ -198,6 +205,11 @@ class MainWindow(QMainWindow):
         c.changed.connect(self._schedule_sync)
         c.focusChanged.connect(lambda _e: self._schedule_sync())
         c.message.connect(lambda t, ms: self.say(t, ms))
+        c.previewLoaded.connect(self.preview.set_result)
+        c.previewFailed.connect(self.preview.set_error)
+        c.previewCleared.connect(self.preview.set_empty)
+        self.preview.loadMore.connect(c.load_more_preview)
+        self.tabs.currentChanged.connect(lambda _i: c.set_preview_active(self.tabs.currentWidget() is self.preview))
         c.runProgress.connect(self._on_progress)
         c.runFinished.connect(self._on_run_finished)
         c.needConfirm.connect(self._on_need_confirm)
@@ -518,6 +530,17 @@ class MainWindow(QMainWindow):
     def act_reset_layout(self): self.reset_layout()
     def act_quit(self): self.close()
     def act_tab_details(self): self.details_panel.show(); self.details_panel.tabs.setCurrentIndex(0)
+    def act_tab_preview(self): self.tabs.setCurrentWidget(self.preview)
+
+    def act_find_preview(self):
+        self.tabs.setCurrentWidget(self.preview)
+        self.preview.open_find()
+
+    def act_wrap(self):
+        on = self.actions["wrap"].isChecked()
+        self.preview.set_wrap(on)
+        self.settings.setValue("preview_wrap", "true" if on else "false")
+
     def act_tab_changes(self): self.details_panel.show(); self.details_panel.tabs.setCurrentIndex(1)
     def act_fullscreen(self): self.showNormal() if self.isFullScreen() else self.showFullScreen()
     def act_docs(self): QDesktopServices.openUrl(QUrl(REPO_URL + "#readme"))

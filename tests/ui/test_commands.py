@@ -9,7 +9,7 @@ from app.agent.registry import CommandError
 from app.ui.main_window import MainWindow
 
 UI_IDS = {"ui.open", "ui.drop", "ui.drag", "ui.select", "ui.check", "ui.filter", "ui.focus", "ui.output", "ui.convert",
-          "ui.stop", "ui.wait", "ui.action", "ui.state", "ui.screenshot"}
+          "ui.stop", "ui.wait", "ui.action", "ui.state", "ui.screenshot", "ui.preview"}
 
 
 @pytest.fixture

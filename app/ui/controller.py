@@ -91,6 +91,9 @@ class Controller(QObject):
     runFinished = Signal(dict)
     fileDone = Signal(object)
     needConfirm = Signal(int)
+    previewLoaded = Signal(object, bool)   # file.preview result, append
+    previewFailed = Signal(str)
+    previewCleared = Signal()
 
     def __init__(self, settings, parent=None):
         super().__init__(parent)
@@ -118,6 +121,9 @@ class Controller(QObject):
         self._diffs: dict = {}
         self._gen = 0               # bumped on every non-additive open: late results of an older open are dropped
         self._was_busy = False
+        self.preview_active = False  # the Preview tab is showing
+        self._pgen = 0               # bumped per preview request: late results are dropped
+        self.preview_path = ""
         self.model.itemChanged.connect(lambda _i: self.changed.emit())
 
     # ---- state
@@ -164,6 +170,7 @@ class Controller(QObject):
             self._gen += 1
             self.model.clear_all()
             self.sources, self.focus, self.log, self.last_summary = [], None, [], ""
+            self._clear_preview()
         self.banner = ""
         self.proxy.set_bulk(True)
         for p in ok:
@@ -353,6 +360,7 @@ class Controller(QObject):
         if self.focus is not None:
             self.request_diff(self.focus)
         self.focusChanged.emit(self.focus)
+        self.refresh_preview()
 
     # ---- run / stop
     def convert(self, confirmed=False, only=None) -> bool:
@@ -465,3 +473,47 @@ class Controller(QObject):
                 self.focusChanged.emit(entry)
             self.changed.emit()
         workers.call_async("diff.preview", params, done)
+
+    # ---- preview (read-only source text of the focused file, only while the Preview tab shows)
+    def set_preview_active(self, on):
+        self.preview_active = bool(on)
+        if on:
+            self.refresh_preview()
+        else:
+            self._pgen += 1     # nothing visible to update: drop in-flight results
+
+    def _clear_preview(self):
+        self._pgen += 1
+        self.preview_path = ""
+        self.previewCleared.emit()
+
+    def refresh_preview(self):
+        """Re-read the focused file (or show the empty state)."""
+        if not self.preview_active:
+            return
+        if self.focus is None:
+            self._clear_preview()
+        else:
+            self.request_preview(self.focus.path)
+
+    def request_preview(self, path, start_line=1):
+        append = start_line > 1
+        self._pgen += 1
+        gen = self._pgen
+        if not append:
+            self.preview_path = path
+        self._bump(1)
+
+        def done(result, error):
+            self._bump(-1)
+            if gen != self._pgen:
+                return
+            if error is not None:
+                self.previewFailed.emit(error.message)
+            else:
+                self.previewLoaded.emit(result, append)
+        workers.call_async("file.preview", {"path": path, **({"start_line": start_line} if append else {})}, done)
+
+    def load_more_preview(self, start_line):
+        if self.preview_path:
+            self.request_preview(self.preview_path, start_line)

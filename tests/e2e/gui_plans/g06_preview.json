@@ -1,0 +1,11 @@
+{
+ "name": "g06_preview",
+ "description": "Open samples, select a file, switch to the Preview tab and read its path and line count.",
+ "steps": [
+  {"cmd": "ui.open", "params": {"paths": ["$ROOT/samples"]}, "expect": {"counts.files": 8}},
+  {"cmd": "ui.preview", "expect": {"visible": false, "path": ""}},
+  {"cmd": "ui.focus", "params": {"path": "$ROOT/samples/Content/Localization/Game/Game.csv"}},
+  {"cmd": "ui.action", "params": {"name": "tab_preview"}},
+  {"cmd": "ui.preview", "expect": {"visible": true, "path": "$ROOT/samples/Content/Localization/Game/Game.csv", "total_lines": 3, "truncated": false, "wrap": false, "find.count": 0}},
+  {"cmd": "ui.state", "expect": {"preview.visible": true}}
+]}
