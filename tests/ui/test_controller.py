@@ -378,3 +378,26 @@ def test_refresh_reruns_diff_after_external_edit(ctl, tmp_path):
     ctl.focus_path(str(f)); assert ctl.wait_idle()
     e = next(iter(ctl.model.entries.values()))
     assert e.diff["changed"]["count"] == 1
+
+
+# ---- review F12
+def _many(tmp_path, n, per_dir=50):
+    for i in range(n):
+        d = tmp_path / "big" / f"d{i // per_dir:03d}"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"f{i:05d}.csv").write_text(CSV_HDR + "N,k,s,t,\n", encoding="utf-8")
+    return tmp_path / "big"
+
+
+def test_open_2000_files_is_not_quadratic(ctl, tmp_path, qtbot):
+    import time
+    from PySide6.QtWidgets import QTreeView
+    root = _many(tmp_path, 2000)
+    view = QTreeView(); view.setModel(ctl.proxy); qtbot.addWidget(view); view.show()
+    t = time.monotonic()
+    ctl.open_paths([str(root)])
+    assert ctl.wait_idle(120000)
+    took = time.monotonic() - t
+    print(f"open 2000 files: {took:.2f}s")
+    assert len(ctl.model.entries) == 2000 and ctl.phase == "loaded"
+    assert took < 5, f"opening 2000 files took {took:.1f}s"

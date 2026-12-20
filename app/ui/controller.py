@@ -165,6 +165,7 @@ class Controller(QObject):
             self.model.clear_all()
             self.sources, self.focus, self.log, self.last_summary = [], None, [], ""
         self.banner = ""
+        self.proxy.set_bulk(True)
         for p in ok:
             if p not in self.sources:
                 self.sources.append(p)
@@ -178,6 +179,8 @@ class Controller(QObject):
                 self._add_pending([FileEntry(path=p, rel=Path(p).name, root=str(Path(p).parent),
                                              kind=Path(p).suffix.lower()[1:])])
             push_recent(self.settings, p)
+        if self.pending == 0 and not self._run_active:
+            self.proxy.set_bulk(False)
         self.changed.emit()
         return True
 
@@ -256,6 +259,8 @@ class Controller(QObject):
             return
         self._keep = {}
         self._flag_collisions()
+        if not self._run_active:
+            self.proxy.set_bulk(False)
         if self.phase in ("scanning", "checking"):
             self.phase = "loaded" if self.model.entries else "empty"
         self.changed.emit()
@@ -374,6 +379,7 @@ class Controller(QObject):
                 self.needConfirm.emit(n)
                 return False
         self.phase, self._run_active = "converting", True
+        self.proxy.set_bulk(True)
         self.model.locked = True
         self.banner, self.log, self._results, self.last_summary = "", [], [], ""
         self._run_total = sum(len(a.get("targets", [None])) for _, a in reqs)
@@ -422,6 +428,7 @@ class Controller(QObject):
 
     def _run_finished(self, stopped):
         self.phase, self._run_active = "done", False
+        self.proxy.set_bulk(False)
         self.model.locked = False
         self.last_summary = run_summary(self._results) + (" Stopped." if stopped else "")
         self._diffs.clear()

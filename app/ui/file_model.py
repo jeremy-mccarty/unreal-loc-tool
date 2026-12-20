@@ -188,6 +188,17 @@ class FileModel(QStandardItemModel):
             it.setCheckState(next(iter(states)) if len(states) == 1 else Qt.PartiallyChecked)
 
     def _fill(self, e):
+        """Set every cell with model signals blocked, then emit ONE dataChanged for the row (the filter proxy and
+        the header re-evaluate once per row, not once per setText: that was quadratic for thousands of files)."""
+        was = self.blockSignals(True)
+        try:
+            first = self._fill_cells(e)
+        finally:
+            self.blockSignals(was)
+        last = first.parent().child(first.row(), len(COLS) - 1) if first.parent() else self.item(first.row(), len(COLS) - 1)
+        self.dataChanged.emit(first.index(), last.index())
+
+    def _fill_cells(self, e):
         first = self.items[e.path]
         row = [first] + [first.parent().child(first.row(), c) if first.parent() else self.item(first.row(), c)
                          for c in range(1, len(COLS))]
@@ -214,6 +225,7 @@ class FileModel(QStandardItemModel):
         status = text if kind else {"warn": "warning: ", "error": "error: ", "failed": "error: "}.get(e.state, "") + text
         row[0].setData(f"{PurePosixPath(e.rel).name}, {'CSV to PO' if e.kind == 'csv' else 'PO to CSV'}, {e.lang}, "
                        f"{e.rows} rows, {status}, {mark}", Qt.AccessibleTextRole)
+        return first
 
     def refresh(self, entry):
         if entry.path not in self.items:
@@ -295,7 +307,15 @@ class FileFilterProxy(QSortFilterProxyModel):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.chip, self.text = "all", ""
+        self._bulk = False
         self.setRecursiveFilteringEnabled(True)   # re-check ancestors when rows arrive later
+
+    def set_bulk(self, on):
+        """True while thousands of rows are being filled: recursive filtering re-evaluates every ancestor (and the
+        header's resize-to-contents) on each cell change, which is quadratic. Turning it back on refilters once."""
+        if on != self._bulk:
+            self._bulk = on
+            self.setRecursiveFilteringEnabled(not on)
 
     def set_chip(self, chip):
         self.chip = chip

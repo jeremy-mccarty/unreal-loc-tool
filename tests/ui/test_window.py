@@ -193,3 +193,19 @@ def test_row_context_actions(win, samples_copy, tmp_path):
     assert (tmp_path / "o" / "sample.po").is_file() and e.state == "done"
     others = [x for x in win.controller.model.entries.values() if x is not e]
     assert all(x.state == "ready" for x in others)
+
+
+def test_open_2000_files_window_is_not_quadratic(win, tmp_path):
+    import time
+    for i in range(2000):
+        d = tmp_path / "big" / f"d{i // 50:03d}"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"f{i:05d}.csv").write_text("Namespace,Key,Source,Translation,SourceLocation\nN,k,s,t,\n", encoding="utf-8")
+    t = time.monotonic()
+    win.on_paths([str(tmp_path / "big")])
+    assert settle(win, 120000)
+    win.sync()
+    took = time.monotonic() - t
+    print(f"window open 2000 files: {took:.2f}s")
+    assert len(win.controller.model.entries) == 2000
+    assert took < 5, f"opening 2000 files took {took:.1f}s"
