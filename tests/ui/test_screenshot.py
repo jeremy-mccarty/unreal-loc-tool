@@ -5,7 +5,7 @@ from PySide6.QtGui import QImage
 from app.main import main
 from app.ui.main_window import MainWindow
 
-SAMPLES = Path(__file__).parents[2] / "samples"
+from tests.fx import SAMPLES
 
 
 def _colors(img: QImage) -> set:

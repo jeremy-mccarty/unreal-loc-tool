@@ -1,5 +1,5 @@
 {"name": "01_convert_roundtrip", "description": "sample.csv -> po, validate the po, po -> csv, rows match.", "steps": [
-  {"cmd": "convert.file", "params": {"input": "$ROOT/samples/sample.csv", "output_dir": "$TMP/out"}, "expect": {"direction": "csv_to_po", "rows": 3, "output": {"contains": "sample.po"}}},
+  {"cmd": "convert.file", "params": {"input": "$SAMPLES/sample.csv", "output_dir": "$TMP/out"}, "expect": {"direction": "csv_to_po", "rows": 3, "output": {"contains": "sample.po"}}},
   {"cmd": "validate.file", "params": {"path": "$TMP/out/sample.po"}, "expect": {"ok": true, "kind": "po", "rows": 3, "errors": {"len": 0}}},
   {"cmd": "convert.file", "params": {"input": "$TMP/out/sample.po", "output_dir": "$TMP/back"}, "expect": {"direction": "po_to_csv", "rows": 3}},
   {"cmd": "file.rows", "params": {"path": "$TMP/back/sample.csv"}, "expect": {"total": 3, "rows": {"len": 3}, "rows.0.key": "start_button"}}

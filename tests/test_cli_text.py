@@ -2,6 +2,7 @@ import json
 import shlex
 import subprocess
 import sys
+from tests.fx import SAMPLES
 
 from app.agent import registry
 from app.agent.cli_text import render_command
@@ -16,7 +17,7 @@ def test_round_trip_quoting():
 
 
 def test_runs_same_as_registry():
-    params = {"folder": str(ROOT / "samples")}
+    params = {"folder": str(SAMPLES)}
     parts = shlex.split(render_command("scan.folder", params))
     parts[0] = sys.executable
     p = subprocess.run(parts, cwd=ROOT, capture_output=True, text=True, timeout=60)

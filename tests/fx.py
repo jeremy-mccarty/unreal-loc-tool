@@ -1,9 +1,33 @@
+import atexit
 import csv
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 from app.core.model import COLUMNS, Row
 
-SAMPLES = Path(__file__).parents[1] / "samples"
+REPO = Path(__file__).parents[1]
+
+
+def _pristine_samples():
+    """Per-session copy of the git-tracked samples/ (the live dir may hold stray generated outputs)."""
+    tmp = Path(tempfile.mkdtemp(prefix="uloc-samples-"))
+    atexit.register(shutil.rmtree, tmp, ignore_errors=True)
+    try:
+        out = subprocess.run(["git", "ls-files", "-z", "samples"], cwd=REPO, capture_output=True, check=True, timeout=30)
+        files = [f for f in out.stdout.decode().split("\0") if f]
+    except (OSError, subprocess.SubprocessError):
+        files = []
+    if not files:  # no git: copy everything
+        shutil.copytree(REPO / "samples", tmp / "samples")
+    for f in files:
+        (tmp / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPO / f, tmp / f)
+    return tmp / "samples"
+
+
+SAMPLES = _pristine_samples()
 
 TRICKY_ROWS = [
     Row("", "no_namespace", "Plain", "Simple", ""),

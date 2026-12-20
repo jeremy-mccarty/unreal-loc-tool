@@ -92,28 +92,28 @@ def check(actual, want):
             "len": lambda: len(actual) == v}[op]()
 
 
-def _subst(value, base, tmp):
+def _subst(value, base, tmp, samples=None):
     if isinstance(value, str):
-        return value.replace("$ROOT", str(base)).replace("$TMP", str(tmp))
+        return value.replace("$SAMPLES", str(samples or Path(base) / "samples")).replace("$ROOT", str(base)).replace("$TMP", str(tmp))
     if isinstance(value, list):
-        return [_subst(v, base, tmp) for v in value]
+        return [_subst(v, base, tmp, samples) for v in value]
     if isinstance(value, dict):
-        return {k: _subst(v, base, tmp) for k, v in value.items()}
+        return {k: _subst(v, base, tmp, samples) for k, v in value.items()}
     return value
 
 
-def run_plan(sess, plan, base=ROOT):
-    """-> list of failure strings (empty = pass). `$ROOT` = repo, `$TMP` = the session dir."""
+def run_plan(sess, plan, base=ROOT, samples=None):
+    """-> list of failure strings (empty = pass). `$ROOT` = repo, `$TMP` = the session dir, `$SAMPLES` = `samples` (default `$ROOT/samples`)."""
     fails = []
     for n, step in enumerate(plan["steps"], 1):
-        reply = sess.call(step["cmd"], _subst(step.get("params", {}), base, sess.dir))
+        reply = sess.call(step["cmd"], _subst(step.get("params", {}), base, sess.dir, samples))
         flat = {"ok": True, **reply["result"]} if reply["ok"] else {"ok": False, "error": reply["error"]}
         want = step.get("expect", {"ok": True})
         want = {"ok": True, **want} if "ok" not in want else want
         for path, w in want.items():
             try:
                 got = _get(flat, path)
-                good = check(got, _subst(w, base, sess.dir))
+                good = check(got, _subst(w, base, sess.dir, samples))
             except (KeyError, IndexError, TypeError, ValueError) as exc:
                 got, good = f"<{type(exc).__name__}: {exc}>", False
             if not good:

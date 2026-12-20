@@ -1,6 +1,6 @@
 {"name": "g03_convert_flow", "description": "Convert samples into a temp folder through the GUI, verify through the registry.", "steps": [
   {"cmd": "ui.output", "params": {"mode": "folder", "dir": "$TMP/out"}},
-  {"cmd": "ui.open", "params": {"paths": ["$ROOT/samples"]}},
+  {"cmd": "ui.open", "params": {"paths": ["$SAMPLES"]}},
   {"cmd": "ui.state", "expect": {"command": {"contains": "convert.batch"}}},
   {"cmd": "ui.convert", "expect": {"converted": 8, "failed": 0}},
   {"cmd": "scan.folder", "params": {"folder": "$TMP/out"}, "expect": {"csv": 3, "po": 5}},

@@ -6,7 +6,7 @@
    "cmd": "ui.open",
    "params": {
     "paths": [
-     "$ROOT/samples"
+     "$SAMPLES"
     ]
    },
    "expect": {

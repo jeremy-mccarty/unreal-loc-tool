@@ -2,9 +2,8 @@ import pytest
 from app.core.errors import LocError
 from app.core.model import Row
 from app.core.validate import row_issues, validate_file
-from tests.fx import SAMPLES
+from tests.fx import REPO as ROOT, SAMPLES
 
-ROOT = SAMPLES.parent
 SAMPLE_FILES = sorted(SAMPLES.rglob("*.csv")) + sorted(SAMPLES.rglob("*.po"))
 
 

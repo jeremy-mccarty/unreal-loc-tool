@@ -1,11 +1,12 @@
 import unittest
 import os
+from tests.fx import SAMPLES
 from app import unreal_loc_tool
 
 class TestUnrealLocTool(unittest.TestCase):
     def setUp(self):
-        self.csv_sample = os.path.join(os.path.dirname(__file__), '../samples/sample.csv')
-        self.po_sample = os.path.join(os.path.dirname(__file__), '../samples/sample.po')
+        self.csv_sample = str(SAMPLES / 'sample.csv')
+        self.po_sample = str(SAMPLES / 'sample.po')
         self.output_dir = os.path.join(os.path.dirname(__file__), 'test_output')
         os.makedirs(self.output_dir, exist_ok=True)
 
@@ -42,7 +43,7 @@ class TestUnrealLocTool(unittest.TestCase):
         self.assertFalse(os.path.exists(out))
 
     def test_batch_convert(self):
-        result = unreal_loc_tool.batch_convert(os.path.join(os.path.dirname(__file__), '../samples'), self.output_dir)
+        result = unreal_loc_tool.batch_convert(str(SAMPLES), self.output_dir)
         self.assertTrue('Batch convert successful' in result)
 
 if __name__ == '__main__':

@@ -73,8 +73,8 @@ def test_duplicate_headers_rejected(tmp_path):
 
 
 def test_samples_still_read():
-    from pathlib import Path
-    for p in Path(__file__).resolve().parents[2].joinpath("samples").rglob("*.csv"):
+    from tests.fx import SAMPLES
+    for p in SAMPLES.rglob("*.csv"):
         assert read_csv(p)
 
 

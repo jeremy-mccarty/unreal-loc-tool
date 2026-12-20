@@ -80,7 +80,7 @@ input (for example `X.csv` and `X.po` in one folder with no `output_dir`) fails 
 
 A plan is a JSON file in `tests/e2e/plans/`: `{"name", "description", "steps": [{"cmd", "params", "expect", "note"}]}`. `expect`
 (default `{"ok": true}`) maps a dotted path into the flattened reply (`{"ok": true, **result}` or `{"ok": false, "error": {...}}`)
-to a literal or one operator: `gte lte gt lt ne contains not_contains matches len`. `$ROOT` = repo root, `$TMP` = the session dir.
+to a literal or one operator: `gte lte gt lt ne contains not_contains matches len`. `$ROOT` = repo root, `$TMP` = the session dir, `$SAMPLES` = per-session pristine copy of git-tracked `samples/` (tests/fx.py `SAMPLES`; never the live dir).
 Each plan runs against a fresh `serve` process. Plans never write into `$ROOT/samples`; use `output_dir` under `$TMP`.
 
 ## GUI commands (`ui.*`)
