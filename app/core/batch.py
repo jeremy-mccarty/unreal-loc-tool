@@ -7,7 +7,7 @@ from app.core.scan import scan_folder
 
 
 def convert_batch(folder, output_dir=None, recursive=True, direction="auto", targets=None,
-                  project_name="Unreal Project", now=None, progress=None) -> dict:
+                  project_name="Unreal Project", now=None, progress=None, overwrite=False) -> dict:
     folder = Path(folder).expanduser()
     output_dir = Path(output_dir).expanduser() if output_dir else None
     scan = scan_folder(folder, recursive, exclude=excluded_output_dir(folder, output_dir))
@@ -28,7 +28,7 @@ def convert_batch(folder, output_dir=None, recursive=True, direction="auto", tar
         items = [f for f in items if f["kind"] == "po"]
 
     plan = plan_outputs(items, output_dir or None)
-    results, converted, failed = [], 0, 0
+    results, converted, failed, replaced = [], 0, 0, []
     stopped = False
     for i, pl in enumerate(plan, 1):
         src, out = Path(pl["input"]), Path(pl["output"])
@@ -37,8 +37,10 @@ def convert_batch(folder, output_dir=None, recursive=True, direction="auto", tar
             res.update(ok=False, error=pl["error"])
         else:
             try:
-                r = convert_file(src, out.parent, project_name, now)
+                r = convert_file(src, out.parent, project_name, now, overwrite)
                 res.update(ok=True, rows=r["rows"], warnings=r["warnings"])
+                if r["replaced"]:
+                    replaced.append(pl["output"])
             except LocError as exc:
                 res.update(ok=False, error={"code": exc.code, "message": exc.message})
             except Exception as exc:  # noqa: BLE001
@@ -52,6 +54,8 @@ def convert_batch(folder, output_dir=None, recursive=True, direction="auto", tar
             stopped = i < len(plan)
             break
     out = {"folder": str(folder), "converted": converted, "failed": failed, "files": results}
+    if overwrite:
+        out["replaced"] = replaced
     if stopped:
         out.update(stopped=True, skipped=len(plan) - len(results))
     return out

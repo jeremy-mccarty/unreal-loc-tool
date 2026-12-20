@@ -70,3 +70,11 @@ def test_convert_verb(samples_copy, tmp_path):
     assert r.returncode == 0 and out(r)["direction"] == "csv_to_po" and (tmp_path / "f" / "sample.po").is_file()
     r = run_cli("convert", str(samples_copy), "--out-dir", str(tmp_path / "d"))
     assert r.returncode == 0 and out(r)["converted"] == 8
+
+
+def test_convert_overwrite_flag(tmp_path):
+    assert run_cli("convert", CSV, "--out-dir", str(tmp_path)).returncode == 0
+    r = run_cli("convert", CSV, "--out-dir", str(tmp_path))
+    assert r.returncode == 1 and err(r)["code"] == "output_exists"
+    r = run_cli("convert", CSV, "--out-dir", str(tmp_path), "--overwrite")
+    assert r.returncode == 0 and out(r)["replaced"] == [str(tmp_path / "sample.po")]

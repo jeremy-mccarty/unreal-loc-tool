@@ -18,9 +18,9 @@ Output is JSON on stdout. Errors are JSON on stderr. Exit code is nonzero on any
 
 ```bash
 python -m app.cli list [--json]
-python -m app.cli run convert.file --params '{"input":"samples/sample.csv","output_dir":"/tmp/out"}'   # --params - reads stdin
+python -m app.cli run convert.file --params '{"input":"samples/sample.csv","output_dir":"/tmp/out","overwrite":true}'   # --params - reads stdin
 python -m app.cli batch --actions actions.json [--keep-going]     # [{"cmd": ..., "params": {...}}]; stops at first failure
-python -m app.cli convert PATH [--out-dir D] [--project-name N]   # file -> convert.file, folder -> convert.batch
+python -m app.cli convert PATH [--out-dir D] [--project-name N] [--overwrite]   # file -> convert.file, folder -> convert.batch
 python -m app.cli plan tests/e2e/plans/*.json
 python -m app.cli mcp [--connect] [--control-file PATH]
 python -m app.cli serve [--control-file PATH]  /  send CMD [--params JSON] [--control-file PATH]
@@ -42,12 +42,12 @@ main thread. Other flags: `--open PATH` (open a folder or file at startup), `--s
 
 ## Commands
 
-All paths expand `~`. `convert.*` overwrite existing output.
+All paths expand `~`; an empty path string is `invalid_params`. `convert.*` do not replace existing output unless `overwrite` is true: they fail with `output_exists` (per file in a batch). With `overwrite`, results list `replaced`.
 
 | id | mutates | params (* required) | result |
 |---|---|---|---|
-| `convert.file` | yes | `input`*, `output_dir`, `project_name` | `{input, output, direction, rows, warnings}` |
-| `convert.batch` | yes | `folder`*, `output_dir`, `recursive`, `direction` auto/csv_to_po/po_to_csv, `targets`, `project_name` | `{folder, converted, failed, files:[{input, output, ok, rows?, warnings?, error?}]}` |
+| `convert.file` | yes | `input`*, `output_dir`, `project_name`, `overwrite` | `{input, output, direction, rows, warnings, replaced?}` |
+| `convert.batch` | yes | `folder`*, `output_dir`, `recursive`, `direction` auto/csv_to_po/po_to_csv, `targets`, `project_name`, `overwrite` | `{folder, converted, failed, replaced?, files:[{input, output, ok, rows?, warnings?, error?}]}` |
 | `scan.folder` | no | `folder`*, `recursive` | `{folder, csv, po, files:[{path, rel, kind, language, size}]}` |
 | `validate.file` | no | `path`* | `{path, kind, ok, rows, errors, warnings}` |
 | `diff.preview` | no | `input`*, `output_dir`, `limit` | `{input, output, exists, added, removed, changed, unchanged}` |
@@ -56,7 +56,7 @@ All paths expand `~`. `convert.*` overwrite existing output.
 | `app.quit` | yes | none (needs a running `serve`) | `{quitting: true}` |
 
 `convert.batch` does not raise on a bad file: read `failed` and each file's `error`. A file whose output would overwrite an
-input (for example `X.csv` and `X.po` in one folder with no `output_dir`) fails with `output_collision` and nothing is written.
+input (for example `X.csv` and `X.po` in one folder with no `output_dir`) fails with `output_collision` and nothing is written. An `output_dir` inside `folder` is excluded from the scan, so re-runs never convert their own outputs. CSV parsing is strict: extra or missing fields, bad quotes and duplicate headers fail with `bad_format` and a line number.
 
 ## Control channel
 

@@ -112,3 +112,41 @@ def test_empty_path_is_invalid_params(cmd, params, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert code(cmd, params) == "invalid_params"
     assert list(tmp_path.iterdir()) == []
+
+
+CSV_TXT = "Namespace,Key,Source,Translation\nA,k,s,t\n"
+
+
+def test_convert_file_overwrite_flag(tmp_path):
+    src = tmp_path / "a.csv"
+    src.write_text(CSV_TXT, encoding="utf-8")
+    po = tmp_path / "a.po"
+    po.write_text("HAND EDITED")
+    assert code("convert.file", {"input": str(src)}) == "output_exists"
+    assert po.read_text() == "HAND EDITED"
+    r = run("convert.file", {"input": str(src), "overwrite": True})
+    assert r["replaced"] == [str(po)] and po.read_text().startswith("msgid")
+    po.unlink()
+    r = run("convert.file", {"input": str(src), "overwrite": True})
+    assert r["replaced"] == []
+    assert "replaced" not in run("convert.file", {"input": str(src), "output_dir": str(tmp_path / "o")})
+
+
+def test_convert_batch_overwrite_flag(tmp_path):
+    (tmp_path / "a.csv").write_text(CSV_TXT, encoding="utf-8")
+    (tmp_path / "b.csv").write_text(CSV_TXT, encoding="utf-8")
+    (tmp_path / "a.po").write_text("HAND EDITED")
+    r = run("convert.batch", {"folder": str(tmp_path), "direction": "csv_to_po"})
+    assert (r["converted"], r["failed"]) == (1, 1)
+    bad = [f for f in r["files"] if not f["ok"]][0]
+    assert bad["error"]["code"] == "output_exists" and (tmp_path / "a.po").read_text() == "HAND EDITED"
+    assert "replaced" not in r
+    (tmp_path / "b.po").unlink()
+    r = run("convert.batch", {"folder": str(tmp_path), "direction": "csv_to_po", "overwrite": True})
+    assert (r["converted"], r["failed"]) == (2, 0) and r["replaced"] == [str(tmp_path / "a.po")]
+
+
+def test_overwrite_schema():
+    d = {c["id"]: c for c in registry.describe()}
+    for i in ("convert.file", "convert.batch"):
+        assert d[i]["params"]["properties"]["overwrite"]["type"] == "boolean"

@@ -38,7 +38,7 @@ def test_batch_output_dir_inside_input_not_reconverted(tmp_path):
     out = src / "out"
     r1 = convert_batch(src, out)
     assert (r1["converted"], r1["failed"]) == (2, 0)
-    r2 = convert_batch(src, out)
+    r2 = convert_batch(src, out, overwrite=True)
     assert (r2["converted"], r2["failed"]) == (2, 0)
     assert sorted(f["input"] for f in r2["files"]) == [str(src / "a.csv"), str(src / "b.csv")]
     assert sorted(p.name for p in out.rglob("*") if p.is_file()) == ["a.po", "b.po"]

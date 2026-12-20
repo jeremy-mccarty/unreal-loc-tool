@@ -35,11 +35,12 @@ Grab the latest build for your OS from the [Releases page](https://github.com/je
 **From the command line**
 
 ```bash
-python -m app.cli convert samples/sample.csv --out-dir out/   # one file
-python -m app.cli convert samples/ --out-dir out/            # a folder
+python -m app.cli convert samples/sample.csv --out-dir out/              # one file
+python -m app.cli convert samples/ --out-dir out/                       # a folder
+python -m app.cli convert samples/ --out-dir out/ --overwrite           # re-run: replace existing outputs
 ```
 
-Output is JSON; the exit code is nonzero on errors or failed files.
+Output is JSON; the exit code is nonzero on errors or failed files. Behavior change: the CLI, `convert.*` commands and MCP no longer overwrite existing output by default. An existing output fails with `output_exists`; pass `--overwrite` (CLI) or `"overwrite": true` to replace it, and the result lists the `replaced` paths.
 
 ## Run from source
 
@@ -76,8 +77,8 @@ server. No display or Qt needed.
 
 ```bash
 python -m app.cli list                                   # every command, with its docs
-python -m app.cli run convert.file --params '{"input":"samples/sample.csv","output_dir":"/tmp/out"}'
-python -m app.cli convert samples/ --out-dir /tmp/out    # file or folder
+python -m app.cli run convert.file --params '{"input":"samples/sample.csv","output_dir":"/tmp/out","overwrite":true}'
+python -m app.cli convert samples/ --out-dir /tmp/out --overwrite   # file or folder; --overwrite replaces existing output
 python -m app.cli serve                                  # authenticated loopback JSON channel (127.0.0.1)
 python -m app.cli send scan.folder --params '{"folder":"samples"}'
 ```

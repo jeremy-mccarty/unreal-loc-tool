@@ -32,7 +32,7 @@ def build_batch_output_path(input_path, output_dir):
 
 def csv_to_po(csv_path: str, output_dir: str | None = None, project_name: str = "Unreal Project") -> str:
     try:
-        output = core.convert_file(csv_path, output_dir, project_name)["output"]
+        output = core.convert_file(csv_path, output_dir, project_name, overwrite=True)["output"]
     except LocError as exc:
         raise ValueError(exc.message) from exc
     result = f"Generated {output}"
@@ -46,7 +46,7 @@ def po_to_csv(po_path: str, output_path: str | None = None) -> str:
             write_csv(output_path, read_po(po_path)[0])
             output = output_path
         else:
-            output = core.convert_file(po_path)["output"]
+            output = core.convert_file(po_path, overwrite=True)["output"]
     except LocError as exc:
         raise ValueError(exc.message) from exc
     result = f"Generated {output}"
@@ -56,7 +56,8 @@ def po_to_csv(po_path: str, output_path: str | None = None) -> str:
 
 def _batch(folder_path, output_dir, recursive, targets=None):
     try:
-        r = convert_batch(folder_path, output_dir=output_dir or None, recursive=recursive, targets=targets)
+        r = convert_batch(folder_path, output_dir=output_dir or None, recursive=recursive, targets=targets,
+                          overwrite=True)
     except LocError as exc:
         raise ValueError(exc.message) from exc
     bad = [f for f in r["files"] if not f["ok"]]

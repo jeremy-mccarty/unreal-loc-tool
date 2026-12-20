@@ -50,7 +50,8 @@ def test_batch_collisions(samples_copy):
 
 
 def test_batch_direction_csv_to_po(samples_copy):
-    r = convert_batch(samples_copy, direction="csv_to_po")
+    r = convert_batch(samples_copy, direction="csv_to_po", overwrite=True)  # samples hold the PO counterparts
+    assert r["replaced"]
     assert (r["converted"], r["failed"]) == (5, 0)
 
 

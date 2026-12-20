@@ -17,16 +17,21 @@ def output_path_for(input_path, output_dir=None):
     return base / f"{src.stem}.csv", "po_to_csv"
 
 
-def convert_file(input_path, output_dir=None, project_name="Unreal Project", now=None) -> dict:
+def convert_file(input_path, output_dir=None, project_name="Unreal Project", now=None, overwrite=False) -> dict:
+    """overwrite=False: an existing output raises LocError output_exists. Result "replaced" is True if one was overwritten."""
     input_path = Path(input_path).expanduser()
+    existing = output_path_for(input_path, output_dir)[0]
+    if existing.exists() and not overwrite:
+        raise LocError("output_exists", f"output exists: {existing}; pass overwrite to replace it")
     kind, rows, read_warns = read_any(input_path)
     errors, warnings = row_issues(rows)
     if errors:
         raise LocError(errors[0]["code"], errors[0]["message"])
     out, direction = output_path_for(input_path, output_dir)
+    replaced = out.exists()
     if kind == "csv":
         write_po(out, rows, Path(input_path).stem, project_name, now)
     else:
         write_csv(out, rows)
     return {"input": str(input_path), "output": str(out), "direction": direction,
-            "rows": len(rows), "warnings": read_warns + warnings}
+            "rows": len(rows), "replaced": replaced, "warnings": read_warns + warnings}

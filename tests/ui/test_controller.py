@@ -126,7 +126,7 @@ def test_requests_single_vs_batch(ctl, samples_copy):
     ctl.select_none()
     p = str(samples_copy / "sample.csv")
     ctl.model.set_checked(lambda e: e.path == p)
-    assert ctl.convert_requests() == [("convert.file", {"input": p})]
+    assert ctl.convert_requests() == [("convert.file", {"input": p, "overwrite": True})]
 
 
 def test_requests_one_folder_mode(ctl, samples_copy, tmp_path):

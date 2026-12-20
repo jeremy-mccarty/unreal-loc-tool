@@ -277,14 +277,15 @@ class Controller(QObject):
         for e in picked:
             roots.setdefault(e.root, []).append(e)
         folder_mode = o.output_mode == "folder" and bool(o.output_dir)
+        ow = {"overwrite": True} if o.overwrite else {}
         reqs = []
         for root, es in roots.items():
             if len(es) == 1:
                 d = self.output_dir_for(es[0])
-                reqs.append(("convert.file", {"input": es[0].path, **({"output_dir": d} if d else {})}))
+                reqs.append(("convert.file", {"input": es[0].path, **({"output_dir": d} if d else {}), **ow}))
             else:
                 reqs.append(("convert.batch", {"folder": root, "targets": [e.path for e in es],
-                                               **({"output_dir": o.output_dir} if folder_mode else {})}))
+                                               **({"output_dir": o.output_dir} if folder_mode else {}), **ow}))
         return reqs
 
     def command_text(self) -> str:

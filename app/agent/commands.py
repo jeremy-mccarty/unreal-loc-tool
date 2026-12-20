@@ -9,6 +9,7 @@ from app.core import (convert_batch, convert_file, diff_preview, read_rows, scan
 
 PATH = {"type": "string", "description": "File or folder path (~ is expanded)"}
 OUT = {"type": "string", "description": "Output folder (default: beside the input)"}
+OVERWRITE = {"type": "boolean", "description": "Replace existing output files (default false: an existing output fails with output_exists)"}
 PROJECT = {"type": "string", "description": "Project name for the PO header (CSV to PO only; default 'Unreal Project')"}
 
 
@@ -33,23 +34,30 @@ def _p(path):
     return str(Path(path).expanduser())
 
 
-@command("convert.file", "Convert one .csv to .po or one .po to .csv (by extension); overwrites existing output.",
-         {"input": PATH, "output_dir": OUT, "project_name": PROJECT}, ["input"])
-def convert_file_cmd(input, output_dir=None, project_name="Unreal Project"):
-    return convert_file(_p(input), _p(output_dir), project_name)
+@command("convert.file", "Convert one .csv to .po or one .po to .csv (by extension); an existing output fails with "
+         "output_exists unless overwrite is true.",
+         {"input": PATH, "output_dir": OUT, "project_name": PROJECT, "overwrite": OVERWRITE}, ["input"])
+def convert_file_cmd(input, output_dir=None, project_name="Unreal Project", overwrite=False):
+    r = convert_file(_p(input), _p(output_dir), project_name, overwrite=overwrite)
+    replaced = r.pop("replaced")
+    if overwrite:
+        r["replaced"] = [r["output"]] if replaced else []
+    return r
 
 
 @command("convert.batch", "Convert every .csv/.po in a folder; per-file failures are reported in the result, and files that would "
-         "overwrite an input fail with output_collision; otherwise overwrites existing output.",
+         "overwrite an input fail with output_collision, and existing outputs fail with output_exists unless overwrite is true "
+         "(then the result lists `replaced`).",
          {"folder": PATH, "output_dir": {**OUT, "description": "Output folder; subfolders are mirrored (default: beside inputs)"},
           "recursive": {"type": "boolean", "description": "Descend into subfolders (default true)"},
           "direction": {"type": "string", "enum": ["auto", "csv_to_po", "po_to_csv"], "description": "auto converts both kinds (default)"},
           "targets": {"type": "array", "items": {"type": "string"}, "description": "Only these files (paths from scan.folder)"},
-          "project_name": PROJECT}, ["folder"])
-def convert_batch_cmd(folder, output_dir=None, recursive=True, direction="auto", targets=None, project_name="Unreal Project"):
+          "project_name": PROJECT, "overwrite": OVERWRITE}, ["folder"])
+def convert_batch_cmd(folder, output_dir=None, recursive=True, direction="auto", targets=None, project_name="Unreal Project",
+                      overwrite=False):
     return convert_batch(_p(folder), _p(output_dir), recursive, direction,
                          None if targets is None else [_p(t) for t in targets], project_name,
-                         progress=getattr(_hooks, "progress", None))
+                         progress=getattr(_hooks, "progress", None), overwrite=overwrite)
 
 
 @command("scan.folder", "List the .csv and .po files in a folder (read-only).",

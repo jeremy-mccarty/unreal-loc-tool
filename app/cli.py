@@ -86,6 +86,8 @@ def cmd_batch(a):
 
 def cmd_convert(a):
     params = {"output_dir": a.out_dir} if a.out_dir else {}
+    if a.overwrite:
+        params["overwrite"] = True
     if a.project_name:
         params["project_name"] = a.project_name
     if Path(a.path).expanduser().is_dir():
@@ -169,6 +171,7 @@ def build_parser():
     p.add_argument("path")
     p.add_argument("--out-dir")
     p.add_argument("--project-name")
+    p.add_argument("--overwrite", action="store_true", help="replace existing output files (default: fail with output_exists)")
     p = sub.add_parser("plan", help="run JSON plans against a fresh serve process each")
     p.add_argument("files", nargs="+")
     p = sub.add_parser("mcp", help="stdio MCP server")
