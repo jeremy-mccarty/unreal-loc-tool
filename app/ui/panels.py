@@ -1,7 +1,7 @@
 """Static panel widgets (no data wiring): filter bar, Output & Run, Details, Problems."""
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDockWidget, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-                               QPlainTextEdit, QPushButton, QRadioButton, QStackedLayout, QTabWidget, QToolButton, QTreeWidget,
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDockWidget, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+                               QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QStackedLayout, QTabWidget, QToolButton, QTreeWidget,
                                QVBoxLayout, QWidget)
 
 from app.ui import theme as _theme
@@ -107,7 +107,10 @@ class OutputRunPanel(QDockWidget):
         self.btn_open = QPushButton("Open Output"); self.btn_open.setAccessibleName("Open output folder")
         bottom.addWidget(self.btn_convert, 1); bottom.addWidget(self.btn_open)
         lay.addLayout(bottom)
-        self.setWidget(box)
+        scroll = QScrollArea(); scroll.setWidget(box); scroll.setWidgetResizable(True); scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        self.setWidget(scroll)   # scrolls instead of forcing a tall minimum height on the window
         for w in (self.rb_beside, self.rb_folder, self.skip, self.overwrite):
             w.toggled.connect(lambda _c: self.optionsChanged.emit())
         self.path.editingFinished.connect(self.optionsChanged)

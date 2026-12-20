@@ -3,7 +3,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QModelIndex, Qt, QThreadPool, QTimer, QUrl
 from PySide6.QtGui import QAccessible, QAccessibleEvent, QDesktopServices, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QApplication, QFileDialog, QHeaderView, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
+from PySide6.QtWidgets import (QApplication, QDockWidget, QFileDialog, QHeaderView, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
                                QProgressBar, QStackedLayout, QTabWidget, QToolTip, QTreeView, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from app.ui import theme as themes
@@ -17,6 +17,8 @@ from app.ui.panels import DetailsPanel, FilterBar, OutputRunPanel, ProblemsPanel
 from app.ui.file_model import GLYPH, ROLE, run_summary, status_right, status_text
 from app.ui.settings import clear_recent, get_recent, make_settings
 
+LAYOUT_VERSION = 2     # bump when docks/regions change: older saved layouts are ignored
+PREVIEW_MIN_H = 80
 HINT_EMPTY = "Drop a folder or files to begin"
 HINT_LOADED = "Space toggles a row · Ctrl+Return converts"
 
@@ -89,17 +91,25 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.stack_host, "Files")
         self.preview = PreviewPanel(self.theme)
         self.preview.set_wrap(str(self.settings.value("preview_wrap", "false")).lower() == "true")
-        self.tabs.addTab(self.preview, "Preview")
+        self.tabs.setMinimumHeight(160)
         self.setCentralWidget(self.tabs)
 
         # docks
         self.output_panel, self.details_panel, self.problems_panel = OutputRunPanel(self), DetailsPanel(self), ProblemsPanel(self)
         self.addDockWidget(Qt.LeftDockWidgetArea, self.output_panel)
         self.addDockWidget(Qt.RightDockWidgetArea, self.details_panel)
-        self.addDockWidget(Qt.BottomDockWidgetArea, self.problems_panel)
+        self.preview_dock = QDockWidget("Preview", self)
+        self.preview_dock.setWidget(self.preview)
+        self.preview_dock.setMinimumHeight(PREVIEW_MIN_H)
+        self.setCorner(Qt.BottomLeftCorner, Qt.BottomDockWidgetArea)
+        self.setCorner(Qt.BottomRightCorner, Qt.BottomDockWidgetArea)
+        self.addDockWidget(Qt.BottomDockWidgetArea, self.preview_dock)
+        self.splitDockWidget(self.preview_dock, self.problems_panel, Qt.Vertical)
         self.problems_panel.setMaximumHeight(160)
-        self.docks = {"view_output": self.output_panel, "view_details": self.details_panel, "view_problems": self.problems_panel}
-        for d, n in ((self.output_panel, "outputDock"), (self.details_panel, "detailsDock"), (self.problems_panel, "problemsDock")):
+        self.docks = {"view_output": self.output_panel, "view_details": self.details_panel, "view_problems": self.problems_panel,
+                      "view_preview": self.preview_dock}
+        for d, n in ((self.output_panel, "outputDock"), (self.details_panel, "detailsDock"), (self.problems_panel, "problemsDock"),
+                     (self.preview_dock, "previewDock")):
             d.setObjectName(n)
 
         # actions, menus, toolbar
@@ -114,6 +124,7 @@ class MainWindow(QMainWindow):
         self.filter_edit.setAccessibleName("Filter files"); self.filter_edit.setMaximumWidth(240)
         bar.addWidget(self.filter_edit)
         self.addAction(self.actions["tab_details"])  # shortcut-only action (Ctrl+1)
+        self.addAction(self.actions["tab_preview"])  # shortcut-only action (Ctrl+3)
         QShortcut(QKeySequence("Ctrl+L"), self, activated=self.focus_path)
         QShortcut(QKeySequence("Esc"), self, activated=lambda: self.filter_edit.clear())
 
@@ -132,12 +143,14 @@ class MainWindow(QMainWindow):
         self.setAcceptDrops(True)
         self._tab_order()
         self.apply_theme(self.theme)
-        self._default_geometry, self._default_state = self.saveGeometry(), self.saveState()
+        self._default_geometry, self._default_state = self.saveGeometry(), self.saveState(LAYOUT_VERSION)
         geo, state = self.settings.value("geometry"), self.settings.value("state")
         if geo:
             self.restoreGeometry(geo)
-        if state:
-            self.restoreState(state)
+        self._restored = bool(state) and str(self.settings.value("layout_version", "0")) == str(LAYOUT_VERSION)
+        if self._restored:
+            self.restoreState(state, LAYOUT_VERSION)   # layouts saved by older versions are ignored
+        self._sized = False
         chip = str(self.settings.value("chip", "all") or "all")
         self.filter_bar.set_chip(chip)
         self.sync()
@@ -167,13 +180,31 @@ class MainWindow(QMainWindow):
     # ---- layout
     def reset_layout(self):
         self.restoreGeometry(self._default_geometry)
-        self.restoreState(self._default_state)
+        self.restoreState(self._default_state, LAYOUT_VERSION)
         for d in self.docks.values():
             d.show()
+        self._default_dock_sizes()   # in case Reset runs before the first layout pass
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not self._sized:       # dock sizes only take effect once laid out: set defaults then, remember them for Reset Layout
+            self._sized = True
+            QTimer.singleShot(0, self._first_layout)
+
+    def _first_layout(self):
+        if not self._restored:    # restored layouts keep their saved sizes; Reset Layout re-applies the default sizes itself
+            self._default_dock_sizes(); self._default_state = self.saveState(LAYOUT_VERSION)
+
+    def _default_dock_sizes(self):
+        """Files area ~top half, Preview ~40% of the height, Problems short."""
+        h = max(self.height(), 400)
+        prob = min(110, int(h * 0.15))
+        self.resizeDocks([self.preview_dock, self.problems_panel], [int(h * 0.40), prob], Qt.Vertical)
 
     def closeEvent(self, event):
         self.settings.setValue("geometry", self.saveGeometry())
-        self.settings.setValue("state", self.saveState())
+        self.settings.setValue("state", self.saveState(LAYOUT_VERSION))
+        self.settings.setValue("layout_version", LAYOUT_VERSION)
         self.settings.setValue("zoom", self.zoom)
         self.settings.sync()
         QThreadPool.globalInstance().waitForDone(3000)
@@ -209,7 +240,9 @@ class MainWindow(QMainWindow):
         c.previewFailed.connect(self.preview.set_error)
         c.previewCleared.connect(self.preview.set_empty)
         self.preview.loadMore.connect(c.load_more_preview)
-        self.tabs.currentChanged.connect(lambda _i: c.set_preview_active(self.tabs.currentWidget() is self.preview))
+        self._pv_timer = QTimer(self); self._pv_timer.setSingleShot(True); self._pv_timer.setInterval(0)
+        self._pv_timer.timeout.connect(lambda: c.set_preview_active(self.preview_dock.isVisible()))
+        self.preview_dock.visibilityChanged.connect(lambda _v: self._pv_timer.start())   # debounced: restoreState flickers
         c.runProgress.connect(self._on_progress)
         c.runFinished.connect(self._on_run_finished)
         c.needConfirm.connect(self._on_need_confirm)
@@ -530,10 +563,18 @@ class MainWindow(QMainWindow):
     def act_reset_layout(self): self.reset_layout()
     def act_quit(self): self.close()
     def act_tab_details(self): self.details_panel.show(); self.details_panel.tabs.setCurrentIndex(0)
-    def act_tab_preview(self): self.tabs.setCurrentWidget(self.preview)
+    def _show_preview(self):
+        was = self.preview_dock.isVisible()
+        self.preview_dock.show()
+        if was:
+            self.controller.refresh_preview()   # already visible: re-read the focused file
+
+    def act_tab_preview(self):
+        self._show_preview()
+        self.preview.editor.setFocus()
 
     def act_find_preview(self):
-        self.tabs.setCurrentWidget(self.preview)
+        self._show_preview()
         self.preview.open_find()
 
     def act_wrap(self):

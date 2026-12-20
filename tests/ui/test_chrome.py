@@ -113,7 +113,7 @@ def test_alt_key_opens_menu(win, qtbot):
 
 def test_docks_features_and_toggle(win):
     docks = win.findChildren(QDockWidget)
-    assert {d.objectName() for d in docks} == {"outputDock", "detailsDock", "problemsDock"}
+    assert {d.objectName() for d in docks} == {"outputDock", "detailsDock", "problemsDock", "previewDock"}
     for d in docks:
         f = d.features()
         assert (f & QDockWidget.DockWidgetFeature.DockWidgetMovable and f & QDockWidget.DockWidgetFeature.DockWidgetFloatable

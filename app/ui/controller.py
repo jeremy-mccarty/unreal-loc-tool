@@ -121,7 +121,7 @@ class Controller(QObject):
         self._diffs: dict = {}
         self._gen = 0               # bumped on every non-additive open: late results of an older open are dropped
         self._was_busy = False
-        self.preview_active = False  # the Preview tab is showing
+        self.preview_active = False  # the Preview dock is visible
         self._pgen = 0               # bumped per preview request: late results are dropped
         self.preview_path = ""
         self.model.itemChanged.connect(lambda _i: self.changed.emit())
@@ -474,8 +474,10 @@ class Controller(QObject):
             self.changed.emit()
         workers.call_async("diff.preview", params, done)
 
-    # ---- preview (read-only source text of the focused file, only while the Preview tab shows)
+    # ---- preview (read-only source text of the focused file, only while the Preview dock is visible)
     def set_preview_active(self, on):
+        if bool(on) == self.preview_active:
+            return
         self.preview_active = bool(on)
         if on:
             self.refresh_preview()

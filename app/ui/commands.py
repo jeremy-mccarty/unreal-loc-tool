@@ -13,7 +13,7 @@ PATHS = {"type": "array", "items": {"type": "string"}, "description": "File or f
 WAIT = {"type": "boolean", "description": "Wait until background work finished (default true)"}
 SHIFT = {"type": "boolean", "description": "Shift held (add instead of replace)"}
 CHIPS = ["all", "csv_po", "po_csv", "attention"]
-ALLOWED_ACTIONS = ("view_output", "view_details", "view_problems", "tab_details", "tab_changes", "zoom_in", "zoom_out",
+ALLOWED_ACTIONS = ("view_output", "view_details", "view_problems", "view_preview", "tab_details", "tab_changes", "zoom_in", "zoom_out",
                    "tab_preview", "wrap", "find_preview", "zoom_reset", "reset_layout", "select_all", "deselect_all", "select_ready", "refresh", "fullscreen")
 WAIT_MS = 60000
 
@@ -214,10 +214,11 @@ def ui_action(win, name):
 def _preview(win):
     p = win.preview
     return {"path": p.path, "total_lines": p.total, "truncated": p.truncated, "wrap": p.wrap(),
-            "visible": win.tabs.currentWidget() is p, "find": p.find_state()}
+            "visible": win.preview_dock.isVisible(), "height": win.preview_dock.height() if win.preview_dock.isVisible() else 0,
+            "find": p.find_state()}
 
 
-@command("ui.preview", "GUI: the Preview tab's state (path, total_lines, truncated, wrap, visible, find) as JSON (read-only).",
+@command("ui.preview", "GUI: the Preview panel's state (path, total_lines, truncated, wrap, visible, height, find) as JSON (read-only).",
          {"wait": WAIT}, mutates=False, needs_ctx=True)
 def ui_preview(win, wait=True):
     _wait(win, wait)
