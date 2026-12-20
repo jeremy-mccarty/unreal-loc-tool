@@ -102,7 +102,7 @@ Only available over the control channel of a running GUI. `wait` (where listed) 
 | `ui.wait` | wait until the GUI is idle (`timeout_ms`) |
 | `ui.action` | trigger a menu action |
 | `ui.state` | everything visible in the window as JSON (read-only) |
-| `ui.preview` | the Preview tab: `{path, total_lines, truncated, wrap, visible, find: {query, count}}` (`ui.state` has it as `preview`) |
+| `ui.preview` | the Preview panel (dock): `{path, total_lines, truncated, wrap, visible (dock shown), height, find: {query, count}}` (`ui.state` has it as `preview`) |
 | `ui.screenshot` | render the window or a part to PNG (`path`, or base64) |
 
 ## GUI plans

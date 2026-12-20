@@ -18,7 +18,7 @@ Grab the latest build for your OS from the [Releases page](https://github.com/je
 - Writes the PO `Language:` header from the file name suffix (`Game_fr.csv` gives `fr`) or the Unreal layout `Localization/Game/fr/Game.csv`; otherwise the file stem.
 - Correct escapes (quotes, backslashes, newlines, tabs) and multi-line strings; reads `.po` files that lack `#. Key:` comments.
 - Validate files (invalid or duplicate keys, untranslated rows) and preview a conversion as a diff before writing.
-- Read-only Preview tab: the raw CSV/PO text of the selected file, with line numbers, word wrap, find and paging for large files.
+- Read-only Preview panel below the file list (resizable): the raw CSV/PO text of the selected file, with line numbers, word wrap, find and paging for large files.
 - Dark, keyboard-friendly desktop app (PySide6): drag in files or a folder, filter with chips, review problems, convert, see the exact command it ran.
 - JSON command line, MCP server and a loopback control channel for scripts and agents.
 
@@ -31,7 +31,7 @@ Grab the latest build for your OS from the [Releases page](https://github.com/je
 3. Select a row to see its details and the diff against the existing output.
 4. Problems (invalid or duplicate keys, untranslated rows) show in the Problems dock.
 5. Choose the output folder, then click **Convert**. Click **Stop** to end a run early.
-6. **Preview** (Ctrl+3) shows the selected file's source text read-only; **Ctrl+Shift+F** searches it (F3 / Shift+F3 step through matches), View > Word Wrap wraps long lines.
+6. **Preview** (Ctrl+3; panel below the file list, drag its top edge to resize) shows the selected file's source text read-only; **Ctrl+Shift+F** searches it (F3 / Shift+F3 step through matches), View > Word Wrap wraps long lines.
 7. **Show as command** (Ctrl+Shift+C copies it) displays the exact CLI command for the current selection.
 
 **From the command line**

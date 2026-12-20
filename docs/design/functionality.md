@@ -83,15 +83,15 @@ Platform-standard menu bar (`QMainWindow.menuBar()`), every item a `QAction` sha
 | | — | | |
 | | Copy as Co&mmand | Ctrl+Shift+C | Q (renders registry args as CLI text) |
 | | &Filter Files | Ctrl+F | Q (focus toolbar field) |
-| | Find in Pre&view | Ctrl+Shift+F | **R** `file.preview` (switch to the Preview tab, open its find bar) |
+| | Find in Pre&view | Ctrl+Shift+F | **R** `file.preview` (show the Preview panel, open its find bar) |
 | | — | | |
 | | &Preferences… | Ctrl+, | Q (`PreferencesRole`); dialog: default output mode, default Skip/Overwrite, reset remembered folders |
 | **&View** | Output && &Run | | Q dock `toggleViewAction()` |
 | | &Details | | Q dock toggle |
 | | &Problems | | Q dock toggle |
+| | Pre&view | | Q dock toggle (Preview panel below the file list; Ctrl+3 shows it and focuses the text) |
 | | — | | |
 | | &Changes Tab | Ctrl+2 | Q (switch tab; Ctrl+1 = Details tab) |
-| | Show Pre&view Tab | Ctrl+3 | **R** `file.preview` (switch tab; loads the focused file) |
 | | &Word Wrap | | Q (checkable; Preview text wrap, remembered) |
 | | Re&fresh | F5 | **R** `scan.folder` then `validate.file` per file |
 | | — | | |
@@ -123,7 +123,7 @@ Menu shortcuts above, plus: `Ctrl+L` focus the path (dropzone) field; `Space` to
 | Open Folder / Open File / drop / Open Recent / Reopen last folder | `scan.folder` | Single file path returns one row (or `validate.file` alone, engineer's call). Returns direction, language, row count. |
 | Refresh (`F5`), `Re-check` | `scan.folder`, then `validate.file` per file | |
 | Load, row focus | `validate.file` | Issues, row counts; populates Problems. |
-| Row focus while the Preview tab shows, Show Preview Tab, `Load more` | `file.preview` | Raw source text of the focused file; `Load more` pages with `start_line`. |
+| Row focus while the Preview panel is visible, Ctrl+3, `Load more` | `file.preview` | Raw source text of the focused file; `Load more` pages with `start_line`. |
 | Row focus (Details / Changes) | `diff.preview` | Against the existing output at the chosen location. |
 | `Convert N files` (N >= 2), File > Convert | `convert.batch` | Args: files, output mode/dir, skip_errors, overwrite. |
 | `Convert 1 file`, row menu "Convert this file" | `convert.file` | Same options. |
@@ -135,8 +135,8 @@ Menu shortcuts above, plus: `Ctrl+L` focus the path (dropzone) field; `Space` to
 Parity rule: every row above with a command id is callable with the same arguments from CLI and MCP. The command box and Copy as Command use the same args dict the GUI sends to the registry, so they cannot drift.
 
 ## Preview
-Central tab `Preview` beside `Files`: read-only raw text of the focused source file (CSV or PO, never the converted output), following the tree selection. It loads only while the tab shows (Ctrl+3, View > Show Preview Tab) and re-reads on F5; no file focused shows "Select a file to preview it."; a read error shows its message in place of the text.
+Dock `Preview` in the lower half, above `Problems`, full width and resizable (drag the splitter; size is remembered, Reset Layout restores it): read-only raw text of the focused source file (CSV or PO, never the converted output), following the tree selection. It loads only while the panel is visible (Ctrl+3 shows it and focuses the text; View > Preview toggles it) and re-reads on F5; no file focused shows "Select a file to preview it."; a read error shows its message in place of the text.
 - Text view: monospace (`font.mono`), line-number gutter, horizontal scroll, `View > Word Wrap` (remembered), current-line highlight, selectable/copyable, never editable. PO comments dim and `msg*` keywords accent; CSV header row bold. Colors come from the existing theme tokens.
 - Footer: `Showing first 5,000 of 12,345 lines.` plus `Load more` (pages via `file.preview` `start_line`); meta label with encoding, line endings and line count.
 - Find: `Edit > Find in Preview` (Ctrl+Shift+F; Ctrl+F stays Filter Files) opens a bar with Prev/Next and "n of m" (case-insensitive); Enter / F3 next, Shift+Enter / Shift+F3 previous, Esc closes and returns focus to the text.
-- Control mode: `ui.preview` returns `{path, total_lines, truncated, wrap, visible, find: {query, count}}`; `ui.state` carries the same under `preview`.
+- Control mode: `ui.preview` returns `{path, total_lines, truncated, wrap, visible, height, find: {query, count}}`; `ui.state` carries the same under `preview`.
