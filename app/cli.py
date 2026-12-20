@@ -109,7 +109,11 @@ def cmd_plan(a):
             name = plan["name"]
         except (OSError, ValueError, KeyError, TypeError) as exc:
             return fail("bad_request", f"bad plan {f}: {exc}")
-        with Session(f"cli-{name}") as s:
+        try:
+            session = Session(f"cli-{name}")
+        except ValueError as exc:
+            return fail("bad_request", f"bad plan {f}: {exc}")
+        with session as s:
             fails = run_plan(s, plan)
         print(json.dumps({"plan": name, "ok": not fails, "failures": fails}, ensure_ascii=False))
         failed += bool(fails)
@@ -146,8 +150,15 @@ class Quitter:
 
 def cmd_serve(a):
     from app.agent.control import Control
+    import signal
     ctx = Quitter()
-    ctl = Control(ctx, a.control_file).start()
+    try:
+        ctl = Control(ctx, a.control_file).start()
+    except (OSError, RuntimeError) as exc:     # FileExistsError / PermissionError carry a clear message
+        return fail("failed", str(exc))
+    for sig in (signal.SIGTERM, getattr(signal, "SIGHUP", None)):
+        if sig is not None:
+            signal.signal(sig, lambda *_: ctx.event.set())     # so the discovery file (and its token) is removed
     print(json.dumps({"control_file": ctl.path, "port": ctl.server.server_address[1]}), flush=True)
     try:
         ctx.event.wait()

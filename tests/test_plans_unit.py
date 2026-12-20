@@ -55,3 +55,21 @@ def test_session_placeholders():
     g = gui_session("g")
     assert "app.main" in g.argv and str(g.control_file) in g.argv and g.env["QT_QPA_PLATFORM"] == "offscreen"
     assert Session("d").argv[-2:] == ["--control-file", str(Session("d").control_file)]
+
+
+@pytest.mark.parametrize("name", ["q/../x", "..", ".", "", "a/b", "a\\b", "x y", "a\x00b"])
+def test_plan_name_rejected(name):
+    from app.agent.plans import Session
+    with pytest.raises(ValueError, match="plan name"):
+        Session(name)
+
+
+def test_cli_plan_with_evil_name_deletes_nothing(tmp_path):
+    import json
+    from tests.conftest import run_cli
+    victim = tmp_path / "victim_dir"; victim.mkdir(); (victim / "f.txt").write_text("x")
+    plan = tmp_path / "evil.json"
+    plan.write_text(json.dumps({"name": f"q/../{victim}", "steps": []}))
+    r = run_cli("plan", str(plan))
+    assert r.returncode == 1 and json.loads(r.stderr)["error"]["code"] == "bad_request"
+    assert (victim / "f.txt").read_text() == "x"

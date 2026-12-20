@@ -63,10 +63,10 @@ input (for example `X.csv` and `X.po` in one folder with no `output_dir`) fails 
 `python -m app.cli serve` starts a process that holds the channel until `app.quit`; it prints `{"control_file", "port"}`.
 
 - Discovery file: JSON `{"host", "port", "token", "pid"}`, mode 0600. Default `$XDG_RUNTIME_DIR/unreal-loc-tool/control.json`,
-  else `<tmp>/unreal-loc-tool-<uid>/control.json`; `--control-file` overrides. Deleted on quit.
-- Transport: TCP on 127.0.0.1, random port. Newline-delimited JSON, one request line up to 16 MiB.
+  else `<tmp>/unreal-loc-tool-<uid>/control.json`; `--control-file` overrides. The default directory must be a real directory you own with mode 0700, otherwise startup fails. The file is written to a temp name with `O_NOFOLLOW` and renamed into place, so a planted symlink is never followed. A second instance on the same path refuses to start while the first still answers (`already running`). Deleted on quit, on SIGTERM/SIGHUP (`serve`), and only if it still holds this instance's token.
+- Transport: TCP on 127.0.0.1, random port. Newline-delimited JSON, one request line up to 16 MiB once authenticated. Before authentication a line is capped at 64 KiB (a larger first request is accepted only if its `token` field is correct and appears in the first 512 bytes, which `client.call` guarantees), idle connections are dropped after 10 s, at most 64 connections are served at once, and unparseable (even deeply nested) input gets `bad_request`.
 - Request `{"id", "token", "cmd", "params"}`. Reply `{"id", "ok": true, "result"}` or `{"id", "ok": false, "error": {"code", "message"}}`.
-- Security: loopback only, token compared with `hmac.compare_digest`, a wrong token closes the connection, discovery file 0600.
+- Security: loopback only, token compared with `hmac.compare_digest`, a wrong token closes the connection, discovery file 0600. Plan names (`plan` verb, `Session`) may only contain letters, digits, `_`, `-`, `.`: anything else is `bad_request`.
   Commands that take paths read and write any file as the user, so treat the token as a credential.
 
 ## MCP

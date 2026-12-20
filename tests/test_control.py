@@ -167,3 +167,125 @@ def test_client_timeout_is_distinct_from_unreachable(tmp_path):
     assert not isinstance(ei.value, client.ControlTimeout) and "cannot reach" in str(ei.value)
     r = run_cli("send", "commands.list", "--control-file", str(f), "--timeout", "0.3")
     assert json.loads(r.stderr)["error"]["code"] == "no_app"
+
+
+# ---- review F15 / F18 / F19 / F20 / F21
+def _read_all(s):
+    buf = b""
+    while not buf.endswith(b"\n"):
+        try:
+            chunk = s.recv(65536)
+        except OSError:
+            break
+        if not chunk:
+            break
+        buf += chunk
+    return buf
+
+
+def test_preauth_line_cap(ctl, tmp_path):
+    ctl.start()
+    conn = client.discover(tmp_path / "c.json")
+    with socket.create_connection((conn["host"], conn["port"]), timeout=10) as s:
+        try:
+            s.sendall(b"x" * (200 * 1024))
+        except OSError:
+            pass
+        assert json.loads(_read_all(s))["error"]["code"] == "bad_request"
+    # authenticated clients still get the big limit
+    r = client.call("scan.folder", {"folder": str(SAMPLES), "pad": "x" * (200 * 1024)}, conn=conn)
+    assert r["error"]["code"] == "invalid_params"
+
+
+def test_preauth_timeout_and_connection_cap(tmp_path, monkeypatch):
+    import app.agent.control as control
+    monkeypatch.setattr(control, "PREAUTH_TIMEOUT", 0.4)
+    monkeypatch.setattr(control, "MAX_CONNECTIONS", 3)
+    c = Control(path=str(tmp_path / "c.json")).start()
+    try:
+        conn = client.discover(tmp_path / "c.json")
+        idle = [socket.create_connection((conn["host"], conn["port"]), timeout=5) for _ in range(3)]
+        time.sleep(0.15)
+        extra = socket.create_connection((conn["host"], conn["port"]), timeout=5)
+        assert json.loads(_read_all(extra))["error"]["code"] == "bad_request"   # too many connections
+        extra.close()
+        assert _read_all(idle[0]) == b""     # idle pre-auth connection is dropped after the timeout
+        time.sleep(0.5)
+        assert client.call("commands.list", conn=conn)["ok"]   # slots are free again
+        for s in idle:
+            s.close()
+    finally:
+        c.close()
+
+
+def test_nested_json_gets_bad_request(ctl):
+    r, close = ctl.handle(b"[" * 100000)
+    assert r["error"]["code"] == "bad_request" and not close
+
+
+def test_discovery_not_written_through_symlink(tmp_path):
+    victim = tmp_path / "victim.txt"; victim.write_text("precious")
+    p = tmp_path / "c.json"; p.symlink_to(victim)
+    c = Control(path=str(p))
+    try:
+        assert victim.read_text() == "precious"
+        assert not p.is_symlink() and json.loads(p.read_text())["token"] == c.token
+    finally:
+        c.close()
+
+
+def test_default_dir_checked(tmp_path, monkeypatch):
+    import tempfile
+    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    d = tmp_path / f"unreal-loc-tool-{os.getuid()}"
+    d.mkdir(mode=0o755); d.chmod(0o755)
+    with pytest.raises(PermissionError, match="0700"):
+        Control()
+    d.chmod(0o700)
+    c = Control()
+    try:
+        assert os.path.dirname(c.path) == str(d)
+    finally:
+        c.close()
+    d.rmdir() if not any(d.iterdir()) else None
+    target = tmp_path / "elsewhere"; target.mkdir(mode=0o700)
+    d.symlink_to(target)
+    with pytest.raises(PermissionError, match="symlink"):
+        Control()
+
+
+def test_second_instance_refuses_and_does_not_clobber(tmp_path):
+    p = str(tmp_path / "c.json")
+    a = Control(path=p).start()
+    try:
+        with pytest.raises(FileExistsError, match="already running"):
+            Control(path=p)
+        assert json.loads(open(p).read())["token"] == a.token
+    finally:
+        a.close()
+    assert not os.path.exists(p)
+
+
+def test_close_leaves_foreign_discovery_file(tmp_path):
+    p = tmp_path / "c.json"
+    a = Control(path=str(p))
+    p.write_text(json.dumps({"host": "127.0.0.1", "port": 1, "token": "other", "pid": 1}))
+    a.close()
+    assert p.exists()
+
+
+def test_serve_removes_discovery_file_on_sigterm(tmp_path):
+    import signal
+    f = tmp_path / "ctl" / "c.json"
+    proc = subprocess.Popen([sys.executable, "-m", "app.cli", "serve", "--control-file", str(f)], cwd=ROOT,
+                            stdout=subprocess.PIPE, text=True)
+    try:
+        proc.stdout.readline()
+        assert f.exists()
+        proc.send_signal(signal.SIGTERM)
+        assert proc.wait(timeout=10) == 0
+        assert not f.exists()
+    finally:
+        if proc.poll() is None:
+            proc.kill(); proc.wait()

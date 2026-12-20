@@ -29,7 +29,11 @@ def main(argv=None):
         from app.agent.control import Control
         from app.ui.dispatch import MainThreadDispatcher
         disp = MainThreadDispatcher()
-        ctl = Control(win, args.control_file, dispatch=disp).start()
+        try:
+            ctl = Control(win, args.control_file, dispatch=disp).start()
+        except (OSError, RuntimeError) as exc:
+            print(json.dumps({"ok": False, "error": {"code": "failed", "message": str(exc)}}), file=sys.stderr)
+            return 1
         print(json.dumps({"control_file": ctl.path}), flush=True)
         app.aboutToQuit.connect(ctl.close)
     if args.screenshot:

@@ -21,6 +21,8 @@ class Session:
     """Context manager: launch `python -m app.cli serve`, talk to it over the control channel, stop it."""
 
     def __init__(self, name="default", argv=None, env=None):
+        if not isinstance(name, str) or not re.fullmatch(r"[\w.-]+", name) or name in (".", ".."):
+            raise ValueError(f"bad plan name {name!r}: use letters, digits, '_', '-' and '.' only (no path separators)")
         self.name = name
         self.dir = Path(tempfile.gettempdir()) / f"unreal-loc-tool-session-{name}"
         self.control_file = self.dir / "control.json"
