@@ -52,6 +52,7 @@ All paths expand `~`; an empty path string is `invalid_params`. `convert.*` do n
 | `validate.file` | no | `path`* | `{path, kind, ok, rows, errors, warnings}` |
 | `diff.preview` | no | `input`*, `output_dir`, `limit` | `{input, output, exists, added, removed, changed, unchanged}` |
 | `file.rows` | no | `path`*, `offset`, `limit` | `{path, kind, total, offset, rows, warnings}` |
+| `file.preview` | no | `path`*, `start_line` (default 1), `max_lines` (default 5000, cap 100000) | `{path, size, encoding utf-8/utf-8-sig, line_ending lf/crlf/mixed/none, total_lines, start_line, truncated, lines, replaced}` (raw text lines without terminators; streams the file) |
 | `commands.list` | no | none | `{commands}` |
 | `app.quit` | yes | none (needs a running `serve`) | `{quitting: true}` |
 
@@ -101,6 +102,7 @@ Only available over the control channel of a running GUI. `wait` (where listed) 
 | `ui.wait` | wait until the GUI is idle (`timeout_ms`) |
 | `ui.action` | trigger a menu action |
 | `ui.state` | everything visible in the window as JSON (read-only) |
+| `ui.preview` | the Preview tab: `{path, total_lines, truncated, wrap, visible, find: {query, count}}` (`ui.state` has it as `preview`) |
 | `ui.screenshot` | render the window or a part to PNG (`path`, or base64) |
 
 ## GUI plans
