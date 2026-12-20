@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from app.core.csv_io import write_csv
@@ -17,7 +18,24 @@ def output_path_for(input_path, output_dir=None):
     return base / f"{src.stem}.csv", "po_to_csv"
 
 
-def convert_file(input_path, output_dir=None, project_name="Unreal Project", now=None, overwrite=False) -> dict:
+_SUFFIX = re.compile(r"_([a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?)$")
+_LANG_DIR = re.compile(r"[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?")
+
+
+def language_for(path) -> str:
+    """PO `Language:` header for a CSV: the `_xx` stem suffix (Game_fr.csv), else the parent folder in Unreal's
+    Localization/<Target>/<lang>/<Target>.csv layout (or a hyphenated tag like zh-Hans), else the file stem."""
+    p = Path(path)
+    m = _SUFFIX.search(p.stem)
+    if m:
+        return m.group(1)
+    parent = p.parent.name
+    if _LANG_DIR.fullmatch(parent) and ("-" in parent or p.parent.parent.name == p.stem):
+        return parent
+    return p.stem
+
+
+def convert_file(input_path, output_dir=None, project_name="Unreal Project", now=None, overwrite=False, language=None) -> dict:
     """overwrite=False: an existing output raises LocError output_exists. Result "replaced" is True if one was overwritten."""
     input_path = Path(input_path).expanduser()
     existing = output_path_for(input_path, output_dir)[0]
@@ -30,7 +48,7 @@ def convert_file(input_path, output_dir=None, project_name="Unreal Project", now
     out, direction = output_path_for(input_path, output_dir)
     replaced = out.exists()
     if kind == "csv":
-        write_po(out, rows, Path(input_path).stem, project_name, now)
+        write_po(out, rows, language or language_for(input_path), project_name, now)
     else:
         write_csv(out, rows)
     return {"input": str(input_path), "output": str(out), "direction": direction,

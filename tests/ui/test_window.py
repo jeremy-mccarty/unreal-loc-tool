@@ -209,3 +209,10 @@ def test_open_2000_files_window_is_not_quadratic(win, tmp_path):
     print(f"window open 2000 files: {took:.2f}s")
     assert len(win.controller.model.entries) == 2000
     assert took < 5, f"opening 2000 files took {took:.1f}s"
+
+
+def test_duplicate_key_copy_says_skipped():
+    from app.ui.file_model import FileEntry
+    from app.ui.main_window import issue_lines
+    e = FileEntry("/a.csv", "a.csv", "/", "csv", errors=[{"code": "duplicate_key", "message": "m", "count": 1, "keys": ["N,k"]}])
+    assert issue_lines(e) == [("err", "Duplicate key N,k. This file will be skipped.")]

@@ -76,3 +76,11 @@ def test_samples_still_read():
     from pathlib import Path
     for p in Path(__file__).resolve().parents[2].joinpath("samples").rglob("*.csv"):
         assert read_csv(p)
+
+
+def test_huge_cell_is_read(tmp_path):
+    from app.core.csv_io import read_csv, write_csv
+    from app.core.model import Row
+    p = tmp_path / "big.csv"
+    write_csv(p, [Row("N", "k", "x" * 300_000, "y", "")])
+    assert len(read_csv(p)[0].source) == 300_000

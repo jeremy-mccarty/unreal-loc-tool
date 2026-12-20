@@ -96,3 +96,28 @@ def test_no_print(tmp_path, capsys):
 
 def test_output_path_for(tmp_path):
     assert output_path_for(tmp_path / "a.CSV")[1] == "csv_to_po"
+
+
+# ---- review F16
+def _lang_of(path):
+    import re
+    return re.search(r'"Language: (.*?)\\n"', path.read_text(encoding="utf-8")).group(1)
+
+
+@pytest.mark.parametrize("rel,want", [("Game_fr.csv", "fr"), ("Game_pt-BR.csv", "pt-BR"), ("Game/fr/Game.csv", "fr"),
+                                      ("Localization/Game/de/Game.csv", "de"), ("fr/Game.csv", "Game"), ("zh-Hans/Game.csv", "zh-Hans"),
+                                      ("Game.csv", "Game"), ("Content/Game.csv", "Game"), ("data/ui/Game.csv", "Game")])
+def test_language_header(tmp_path, rel, want):
+    src = tmp_path / "in" / rel
+    src.parent.mkdir(parents=True)
+    write_csv(src, TRICKY_ROWS[:1])
+    out = tmp_path / "out"
+    convert_file(src, out)
+    assert _lang_of(out / f"{src.stem}.po") == want
+
+
+def test_language_param_overrides(tmp_path):
+    src = tmp_path / "Game.csv"
+    write_csv(src, TRICKY_ROWS[:1])
+    convert_file(src, tmp_path / "o", language="ja")
+    assert _lang_of(tmp_path / "o" / "Game.po") == "ja"

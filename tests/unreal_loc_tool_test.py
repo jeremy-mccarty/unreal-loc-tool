@@ -32,6 +32,15 @@ class TestUnrealLocTool(unittest.TestCase):
         csv_path = os.path.join(self.output_dir, 'roundtrip.csv')
         self.assertTrue(os.path.exists(csv_path))
 
+    def test_po_to_csv_with_output_path_validates(self):
+        po = os.path.join(self.output_dir, 'dup.po')
+        with open(po, 'w', encoding='utf-8') as f:
+            f.write('msgctxt "N,k"\nmsgid "a"\nmsgstr "b"\n\nmsgctxt "N,k"\nmsgid "c"\nmsgstr "d"\n')
+        out = os.path.join(self.output_dir, 'dup.csv')
+        with self.assertRaises(ValueError):
+            unreal_loc_tool.po_to_csv(po, out)
+        self.assertFalse(os.path.exists(out))
+
     def test_batch_convert(self):
         result = unreal_loc_tool.batch_convert(os.path.join(os.path.dirname(__file__), '../samples'), self.output_dir)
         self.assertTrue('Batch convert successful' in result)

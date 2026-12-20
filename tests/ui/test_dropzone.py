@@ -130,3 +130,10 @@ def test_set_path_elides(zone):
     zone.set_compact(True)
     zone.set_path("/very/long/" + "x" * 300)
     assert zone.path.toolTip().endswith("x" * 300) and "…" in zone.path.text()
+
+
+def test_classify_expands_tilde(tmp_path, monkeypatch):
+    from app.ui.dropzone import classify
+    monkeypatch.setenv("HOME", str(tmp_path))
+    ok, bad = classify(["~"])
+    assert ok == [str(tmp_path)] and bad == 0

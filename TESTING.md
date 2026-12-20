@@ -14,7 +14,7 @@ Run `python -m app.cli list` for the table, or `list --json` for schemas.
 
 ## Headless CLI (agents: start here)
 
-Output is JSON on stdout. Errors are JSON on stderr. Exit code is nonzero on any error, and also when a result has `failed > 0`.
+Output is JSON on stdout. Errors are JSON on stderr. Exit code is nonzero on any error, and also when a result has `failed > 0`. A `validate.file` of an invalid file is a normal result (`ok: false`, exit 0); read `ok` and `errors`.
 
 ```bash
 python -m app.cli list [--json]
@@ -127,3 +127,5 @@ QT_QPA_PLATFORM=offscreen venv/bin/python -m app.main --open samples --screensho
 
 `samples/` are goldens: never convert in place (use the `samples_copy` fixture or an `output_dir`). `tests/fixtures/tricky.csv`
 is generated from `tests/fx.py` (`rows_to_csv`), not hand-written.
+
+PO read warnings (`warnings` in results): `no_msgctxt`, `plural`, `fuzzy`, `msgctxt_no_namespace` (msgctxt without a comma), `obsolete_dropped` (`#~` entries are not converted).

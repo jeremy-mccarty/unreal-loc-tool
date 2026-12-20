@@ -15,6 +15,8 @@ def classify(urls) -> tuple:
     ok, bad = [], 0
     for u in urls:
         p = u.toLocalFile() if hasattr(u, "toLocalFile") else str(u)
+        if p.startswith("~"):
+            p = str(Path(p).expanduser())
         if p and (Path(p).is_dir() or Path(p).suffix.lower() in (".csv", ".po")):
             ok.append(p)
         else:

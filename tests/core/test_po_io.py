@@ -126,3 +126,16 @@ def test_writer_rejects_unreadable_ident(tmp_path):
             write_po(p, [r], "fr")
         assert e.value.code == "invalid_key"
     assert not p.exists()
+
+
+# ---- review F17
+def test_obsolete_and_bare_msgctxt_warn_and_location_kept(tmp_path):
+    p = tmp_path / "a.po"
+    p.write_text('#. SourceLocation:  keep me\n'
+                 'msgctxt "foo"\nmsgid "s"\nmsgstr "t"\n\n'
+                 '#~ msgctxt "N,gone"\n#~ msgid "x"\n#~ msgstr "y"\n', encoding="utf-8")
+    rows, warns = read_po(p)
+    codes = {w["code"]: w for w in warns}
+    assert "obsolete_dropped" in codes and codes["obsolete_dropped"]["count"] == 1
+    assert "msgctxt_no_namespace" in codes and codes["msgctxt_no_namespace"]["keys"] == ["foo"]
+    assert rows[0].location == " keep me"

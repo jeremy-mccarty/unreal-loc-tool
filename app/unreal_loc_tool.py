@@ -4,6 +4,7 @@ import os
 from app import core
 from app.core import LocError, convert_batch, read_po, write_csv
 from app.core.escape import po_escape
+from app.core.validate import row_issues
 
 SUPPORTED_BATCH_EXTENSIONS = (".csv", ".po")
 
@@ -43,7 +44,11 @@ def csv_to_po(csv_path: str, output_dir: str | None = None, project_name: str = 
 def po_to_csv(po_path: str, output_path: str | None = None) -> str:
     try:
         if output_path:
-            write_csv(output_path, read_po(po_path)[0])
+            rows = read_po(po_path)[0]
+            errors, _ = row_issues(rows)      # same checks as convert_file: no duplicate/invalid keys written
+            if errors:
+                raise LocError(errors[0]["code"], errors[0]["message"])
+            write_csv(output_path, rows)
             output = output_path
         else:
             output = core.convert_file(po_path, overwrite=True)["output"]

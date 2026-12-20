@@ -9,7 +9,7 @@ from app.core.errors import LocError
 from app.core.escape import po_escape
 from app.core.model import Row, has_unsafe_chars, issue
 
-_LOC = re.compile(r"^SourceLocation:\s*(.*)$")
+_LOC = re.compile(r"^SourceLocation:[ \t]?(.*)$")   # one separator, as written by render_po; the rest is the value (polib drops trailing blanks)
 
 
 _STR = r'"(?:[^"\\]|\\.)*"'
@@ -32,9 +32,10 @@ def read_po(path):  # -> (rows, warnings)
         po = polib.pofile(str(path), encoding="utf-8-sig")
     except (OSError, ValueError, UnicodeDecodeError) as exc:
         raise LocError("bad_format", f"{path}: {exc}") from exc
-    rows, noctx, plural, fuzzy = [], [], [], []
+    rows, noctx, plural, fuzzy, bare, obsolete = [], [], [], [], [], []
     for e in po:
         if e.obsolete:
+            obsolete.append(e.msgctxt or e.msgid)
             continue
         if e.msgctxt is None:
             ns, key = "", e.msgid
@@ -43,11 +44,12 @@ def read_po(path):  # -> (rows, warnings)
             ns, key = e.msgctxt.split(",", 1)
         else:
             ns, key = "", e.msgctxt
+            bare.append(key)
         loc = ""
-        for line in (e.comment or "").splitlines():
-            m = _LOC.match(line.strip())
+        for line in (e.comment or "").split("\n"):
+            m = _LOC.match(line.lstrip().rstrip("\r"))
             if m:
-                loc = m.group(1).strip()
+                loc = m.group(1)
         if not loc and e.occurrences:
             loc = " ".join(p if not n else f"{p}:{n}" for p, n in e.occurrences)
         tr = e.msgstr
@@ -60,7 +62,9 @@ def read_po(path):  # -> (rows, warnings)
     warns = [issue(c, m, k) for c, m, k in (
         ("no_msgctxt", "entries without msgctxt: key taken from msgid", noctx),
         ("plural", "plural entries: only msgstr[0] kept", plural),
-        ("fuzzy", "fuzzy entries kept as translated", fuzzy)) if k]
+        ("fuzzy", "fuzzy entries kept as translated", fuzzy),
+        ("msgctxt_no_namespace", "msgctxt without a comma: read as an empty namespace, written back as ',key'", bare),
+        ("obsolete_dropped", "obsolete (#~) entries are not converted", obsolete)) if k]
     return rows, warns
 
 

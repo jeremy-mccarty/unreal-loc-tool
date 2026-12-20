@@ -30,7 +30,7 @@ def issue_lines(e) -> list:
         if code == "bad_format":
             out.append(("err", f"{status_text(e)}. This file will be skipped."))
         elif code == "duplicate_key":
-            out += [("err", f"Duplicate key {k}. The last one is used.") for k in i["keys"][:3]]
+            out += [("err", f"Duplicate key {k}. This file will be skipped.") for k in i["keys"][:3]]
             if i["count"] > 3:
                 out.append(("err", f"…and {i['count'] - 3} more duplicate keys."))
         elif code == "invalid_key":

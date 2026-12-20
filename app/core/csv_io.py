@@ -6,6 +6,8 @@ from app.core.atomic import atomic_write_text
 from app.core.errors import LocError
 from app.core.model import COLUMNS, Row
 
+csv.field_size_limit(2**31 - 1)     # long Unreal strings exceed the 128 KiB default
+
 REQUIRED = ("Namespace", "Key", "Source", "Translation")
 
 

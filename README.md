@@ -15,7 +15,7 @@ Grab the latest build for your OS from the [Releases page](https://github.com/je
 - Convert CSV to Unreal `.po` files, and `.po` back to CSV.
 - Batch-convert whole folders, subfolders included. Folder structure is kept.
 - Keeps namespace, key, source string, translation and source location.
-- Detects the language from the file name.
+- Writes the PO `Language:` header from the file name suffix (`Game_fr.csv` gives `fr`) or the Unreal layout `Localization/Game/fr/Game.csv`; otherwise the file stem.
 - Correct escapes (quotes, backslashes, newlines, tabs) and multi-line strings; reads `.po` files that lack `#. Key:` comments.
 - Validate files (invalid or duplicate keys, untranslated rows) and preview a conversion as a diff before writing.
 - Dark, keyboard-friendly desktop app (PySide6): drag in files or a folder, filter with chips, review problems, convert, see the exact command it ran.
