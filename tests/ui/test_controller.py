@@ -349,3 +349,32 @@ def test_tilde_output_dir_hits_overwrite_guard(ctl, samples_copy, tmp_path, monk
     assert e.output_exists and e.output == str(tmp_path / "o" / "sample.po")
     assert not ctl.convert()
     assert (tmp_path / "o" / "sample.po").read_text() == "KEEP"
+
+
+# ---- review F9 / F11
+CSV_HDR = "Namespace,Key,Source,Translation,SourceLocation\n"
+
+
+def test_stale_scan_results_dropped_after_reopen(ctl, tmp_path):
+    for d, n in (("A", "a.csv"), ("B", "b.csv")):
+        (tmp_path / d).mkdir()
+        (tmp_path / d / n).write_text(CSV_HDR + "N,k,s,t,\n", encoding="utf-8")
+    ctl.open_paths([str(tmp_path / "A")])
+    ctl.open_paths([str(tmp_path / "B")])
+    assert ctl.wait_idle()
+    assert [(e.rel, e.state) for e in ctl.model.entries.values()] == [("b.csv", "ready")]
+    assert ctl.phase == "loaded" and ctl.pending == 0
+
+
+def test_refresh_reruns_diff_after_external_edit(ctl, tmp_path):
+    f = tmp_path / "a.csv"
+    f.write_text(CSV_HDR + "N,k,s,t,\nN,j,s2,t2,\nN,i,s3,t3,\n", encoding="utf-8")
+    ctl.open_paths([str(f)]); assert ctl.wait_idle()
+    assert ctl.convert() and ctl.wait_idle()
+    ctl.focus_path(str(f)); assert ctl.wait_idle()
+    assert next(iter(ctl.model.entries.values())).diff["unchanged"] == 3
+    f.write_text(CSV_HDR + "N,k,s,CHANGED,\nN,j,s2,t2,\nN,i,s3,t3,\n", encoding="utf-8")
+    assert ctl.refresh() and ctl.wait_idle()
+    ctl.focus_path(str(f)); assert ctl.wait_idle()
+    e = next(iter(ctl.model.entries.values()))
+    assert e.diff["changed"]["count"] == 1

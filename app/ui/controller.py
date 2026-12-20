@@ -116,6 +116,7 @@ class Controller(QObject):
         self._results: list = []
         self._run_total = 0
         self._diffs: dict = {}
+        self._gen = 0               # bumped on every non-additive open: late results of an older open are dropped
         self._was_busy = False
         self.model.itemChanged.connect(lambda _i: self.changed.emit())
 
@@ -158,7 +159,9 @@ class Controller(QObject):
             self.message.emit(f"Ignored {bad} unsupported item{'s' * (bad != 1)}", 5000)
         if not ok:
             return False
+        self._diffs.clear()     # files may have changed on disk since the last look
         if not add:
+            self._gen += 1
             self.model.clear_all()
             self.sources, self.focus, self.log, self.last_summary = [], None, [], ""
         self.banner = ""
@@ -169,7 +172,7 @@ class Controller(QObject):
                 self.settings.setValue("last_folder", p)
                 self._bump(1)
                 self.phase = "scanning"
-                workers.call_async("scan.folder", {"folder": p}, lambda r, e, p=p: self._scanned(p, r, e))
+                workers.call_async("scan.folder", {"folder": p}, lambda r, e, p=p, g=self._gen: self._scanned(p, r, e, g))
             else:
                 self.settings.setValue("last_folder", str(Path(p).parent))
                 self._add_pending([FileEntry(path=p, rel=Path(p).name, root=str(Path(p).parent),
@@ -184,7 +187,16 @@ class Controller(QObject):
         self._keep = {p: e.checked for p, e in self.model.entries.items()}
         return self.open_paths(list(self.sources), add=False)
 
-    def _scanned(self, folder, result, error):
+    def _stale(self, gen):
+        if gen == self._gen:
+            return False
+        self._bump(-1)
+        self._maybe_loaded()
+        return True
+
+    def _scanned(self, folder, result, error, gen=None):
+        if gen is not None and self._stale(gen):
+            return
         if error is not None:
             self.banner = f"Something went wrong: {error.message}"
             self.message.emit(self.banner, 8000)
@@ -205,7 +217,7 @@ class Controller(QObject):
             self.phase = "checking"
         for e in entries:
             self._bump(1)
-            workers.call_async("validate.file", {"path": e.path}, lambda r, err, e=e: self._validated(e, r, err))
+            workers.call_async("validate.file", {"path": e.path}, lambda r, err, e=e, g=self._gen: self._validated(e, r, err, g))
         self.changed.emit()
 
     def recheck(self, entry):
@@ -216,10 +228,12 @@ class Controller(QObject):
         self._diffs = {k: v for k, v in self._diffs.items() if k[0] != entry.path}
         self.model.refresh(entry)
         self._bump(1)
-        workers.call_async("validate.file", {"path": entry.path}, lambda r, err: self._validated(entry, r, err))
+        workers.call_async("validate.file", {"path": entry.path}, lambda r, err, g=self._gen: self._validated(entry, r, err, g))
         self.changed.emit()
 
-    def _validated(self, e, result, error):
+    def _validated(self, e, result, error, gen=None):
+        if gen is not None and self._stale(gen):
+            return
         if error is not None:
             e.errors = [{"code": "bad_format", "message": error.message, "count": 0, "keys": []}]
             e.warnings, e.rows, e.state = [], 0, "error"
@@ -431,7 +445,12 @@ class Controller(QObject):
         params = {"input": entry.path, "limit": 200, **({"output_dir": d} if d else {})}
         self._bump(1)
 
+        gen = self._gen
+
         def done(result, error):
+            if gen != self._gen:
+                self._bump(-1)
+                return
             entry.diff = {"error": error.message} if error is not None else result
             self._diffs[key] = entry.diff
             self._bump(-1)
