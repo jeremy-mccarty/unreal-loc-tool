@@ -8,7 +8,7 @@ from app.agent import registry
 from app.agent.registry import CommandError
 from tests.fx import SAMPLES
 
-IDS = {"convert.file", "convert.batch", "scan.folder", "validate.file", "diff.preview", "file.rows", "commands.list", "app.quit"}
+IDS = {"convert.file", "convert.batch", "scan.folder", "validate.file", "diff.preview", "file.rows", "file.preview", "commands.list", "app.quit"}
 
 
 def run(*a, **k):

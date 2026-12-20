@@ -6,6 +6,7 @@ from pathlib import Path
 from app.agent import registry
 from app.agent.registry import command
 from app.core import (convert_batch, convert_file, diff_preview, read_rows, scan_folder, validate_file)
+from app.core.preview import preview_file
 
 PATH = {"type": "string", "description": "File or folder path (~ is expanded)"}
 OUT = {"type": "string", "description": "Output folder (default: beside the input)"}
@@ -85,6 +86,13 @@ def diff_preview_cmd(input, output_dir=None, limit=50):
           "limit": {"type": "integer", "description": "Max rows (default 100)"}}, ["path"], mutates=False)
 def file_rows_cmd(path, offset=0, limit=100):
     return read_rows(_p(path), offset, limit)
+
+
+@command("file.preview", "Read the raw text lines of a .csv or .po source file with paging (read-only; streams, so huge files are fine).",
+         {"path": PATH, "start_line": {"type": "integer", "description": "First line, 1-based (default 1)"},
+          "max_lines": {"type": "integer", "description": "Max lines returned (default 5000, hard cap 100000)"}}, ["path"], mutates=False)
+def file_preview_cmd(path, start_line=1, max_lines=5000):
+    return preview_file(_p(path), start_line, max_lines)
 
 
 @command("commands.list", "List every command with its parameter schema (read-only).", mutates=False)

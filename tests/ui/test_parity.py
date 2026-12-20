@@ -15,7 +15,7 @@ from app.ui.main_window import MainWindow
 from tests.ui.conftest import settle
 
 ROOT = Path(__file__).parents[2]
-CLI_ONLY = {"file.rows": "agents page rows; GUI shows diffs instead", "commands.list": "introspection"}
+CLI_ONLY = {"file.preview": "GUI wiring lands in the next step", "file.rows": "agents page rows; GUI shows diffs instead", "commands.list": "introspection"}
 CTX_ONLY = {"app.quit"}
 LOAD_FLOW = {"scan.folder", "validate.file", "diff.preview", "convert.file", "convert.batch"}
 SKIP = {"quit"}                  # closes the window

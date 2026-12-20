@@ -5,5 +5,5 @@
   {"cmd": "convert.file", "params": {"input": "$TMP/missing.csv"}, "expect": {"ok": false, "error.code": "not_found"}},
   {"cmd": "convert.file", "params": {"input": "$TMP/notes.txt"}, "expect": {"ok": false, "error.code": "invalid_params"}},
   {"cmd": "app.quit", "params": {"x": 1}, "expect": {"ok": false, "error.code": "invalid_params"}},
-  {"cmd": "commands.list", "expect": {"commands": {"len": 8}}}
+  {"cmd": "commands.list", "expect": {"commands": {"len": 9}}}
 ]}
