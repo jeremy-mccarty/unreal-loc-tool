@@ -78,3 +78,32 @@ def test_connect_backend(tmp_path):
         proc.wait(timeout=10)
     ok, res = mcp.Backend(connect=True, control_file=str(tmp_path / "none.json")).call("scan.folder", {})
     assert not ok and res["code"] == "no_app"
+
+
+def test_malformed_requests_get_errors_and_server_survives():
+    out = rpc([
+        '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":[1]}',
+        '{"jsonrpc":"2.0","id":2,"method":"initialize","params":"x"}',
+        '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":["a"]}}',
+        '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"scan_folder","arguments":[1]}}',
+        '{"jsonrpc":"2.0","id":5,"method":["x"]}',
+        '{"jsonrpc":"2.0","id":6,"method":"ping"}',
+    ])
+    by_id = {o["id"]: o for o in out}
+    assert [by_id[i]["error"]["code"] for i in (1, 2, 3)] == [-32602] * 3
+    assert by_id[4]["result"]["isError"] is True
+    assert "error" in by_id[5]
+    assert by_id[6]["result"] == {}
+
+
+def test_serve_catches_backend_crash():
+    import io
+
+    class Boom:
+        def call(self, *a):
+            raise KeyError("x")
+    out = io.StringIO()
+    req = json.dumps({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "scan_folder", "arguments": {"folder": "."}}})
+    mcp.serve(Boom(), io.StringIO(req + "\n" + '{"jsonrpc":"2.0","id":8,"method":"ping"}\n'), out)
+    resp = [json.loads(x) for x in out.getvalue().splitlines()]
+    assert resp[0]["error"]["code"] == -32603 and resp[1]["result"] == {}

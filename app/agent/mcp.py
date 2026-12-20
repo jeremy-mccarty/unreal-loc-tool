@@ -52,9 +52,15 @@ def _tool_result(ok, result) -> dict:
 
 def handle(req, backend):
     """-> response dict, or None for notifications."""
-    rid, method, params = req.get("id"), req.get("method"), req.get("params") or {}
+    rid, method, params = req.get("id"), req.get("method"), req.get("params")
     if "id" not in req:
         return None  # notifications (e.g. notifications/initialized) get no reply
+    if params is None:
+        params = {}
+    if not isinstance(params, dict):
+        return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32602, "message": "params must be an object"}}
+    if not isinstance(method, str):
+        return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32600, "message": "method must be a string"}}
 
     def ok(result):
         return {"jsonrpc": "2.0", "id": rid, "result": result}
@@ -68,6 +74,8 @@ def handle(req, backend):
     if method == "tools/call":
         by_name = {tool_name(c["id"]): c["id"] for c in registry.describe() if not c["needs_ctx"]}
         name = params.get("name")
+        if not isinstance(name, str):
+            return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32602, "message": "name must be a string"}}
         if name not in by_name:
             return ok(_tool_result(False, {"code": "unknown_command", "message": f"unknown tool {name!r}"}))
         return ok(_tool_result(*backend.call(by_name[name], params.get("arguments") or {})))
@@ -86,7 +94,10 @@ def serve(backend, stdin=None, stdout=None):
         except ValueError:
             resp = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}
         else:
-            resp = handle(req, backend)
+            try:
+                resp = handle(req, backend)
+            except Exception as exc:  # noqa: BLE001 - one bad request must not kill the server
+                resp = {"jsonrpc": "2.0", "id": req.get("id"), "error": {"code": -32603, "message": f"internal error: {type(exc).__name__}: {exc}"}} if "id" in req else None
         if resp is not None:
             stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
             stdout.flush()
