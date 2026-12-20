@@ -84,6 +84,7 @@ def test_not_found(tmp_path):
 
 def test_tilde(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     write(tmp_path, b"hi\n", "t.po")
     assert run("~/t.po")["lines"] == ["hi"]
 
