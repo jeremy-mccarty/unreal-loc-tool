@@ -9,6 +9,7 @@ from app.agent import commands, registry
 from app.agent.registry import CommandError
 from app.agent.cli_text import render_command
 from app.core.convert import output_path_for
+from app.core.plan import plan_outputs
 from app.ui import theme as themes
 from app.ui import workers
 from app.ui.dropzone import classify
@@ -240,6 +241,7 @@ class Controller(QObject):
         if self.pending > 0:
             return
         self._keep = {}
+        self._flag_collisions()
         if self.phase in ("scanning", "checking"):
             self.phase = "loaded" if self.model.entries else "empty"
         self.changed.emit()
@@ -267,11 +269,29 @@ class Controller(QObject):
             e.output, e.output_exists = str(out), out.is_file()
             if entry is None:
                 self.model.refresh(e)
+        if entry is None:
+            self._flag_collisions()
+
+    def _flag_collisions(self):
+        """Mark every entry whose output path is also the output of another entry (core plan_outputs paths)."""
+        es = list(self.model.entries.values())
+        o = self.options
+        folder_mode = o.output_mode == "folder" and bool(o.output_dir)
+        plan = plan_outputs([{"path": e.path, "rel": e.rel} for e in es], o.output_dir if folder_mode else None)
+        groups: dict = {}
+        for e, p in zip(es, plan):
+            groups.setdefault(str(Path(p["output"]).resolve()), []).append(e)
+        for members in groups.values():
+            for e in members:
+                other = next((m.rel for m in members if m is not e), "") if len(members) > 1 else ""
+                if other != e.collision:
+                    e.collision = other
+                    self.model.refresh(e)
 
     def convert_requests(self, entries=None) -> list:
         o = self.options
         picked = [e for e in (self.model.checked_entries() if entries is None else entries)
-                  if not (o.skip_errors and e.state == "error") and (o.overwrite or not e.output_exists)]
+                  if not (o.skip_errors and e.state == "error") and not e.collision and (o.overwrite or not e.output_exists)]
         picked.sort(key=lambda e: e.rel)
         roots: dict = {}
         for e in picked:
@@ -322,7 +342,9 @@ class Controller(QObject):
             return False
         reqs = self.convert_requests([only] if only is not None else None)
         if not reqs:
-            if self.model.checked_entries() or only is not None:
+            if any(e.collision for e in (self.model.checked_entries() if only is None else [only])):
+                self.message.emit("Some files would write to the same output. Rename them or pick another output folder.", 6000)
+            elif self.model.checked_entries() or only is not None:
                 self.message.emit("Outputs already exist. Turn on Overwrite existing files to replace them.", 5000)
             else:
                 self.message.emit("Nothing selected.", 4000)

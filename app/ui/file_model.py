@@ -26,6 +26,7 @@ class FileEntry:
     output: str = ""
     output_exists: bool = False
     failure: str = ""
+    collision: str = ""       # rel of another input that maps to the same output (never run)
     diff: dict | None = None
 
     @property
@@ -61,6 +62,8 @@ def status_text(e, overwrite=False) -> str:
             m = re.search(r"missing CSV column\(s\) \[(.+?)\]", i["message"])
             return f"Missing column: {m.group(1).replace(chr(39), '')}" if m else ("Not a PO file" if e.kind == "po" else "Unreadable CSV")
         return _n(i["count"], i["code"].replace("_", " "))
+    if e.collision:
+        return f"Output collides with {e.collision}"
     if e.output_exists and not overwrite:
         return "Output exists"
     if e.warnings:
@@ -196,7 +199,7 @@ class FileModel(QStandardItemModel):
         row[3].setText(f"{e.rows:,}" if e.state != "pending" else "")
         row[3].setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
         row[4].setText(f"{GLYPH[e.state]} {text}")
-        tone = "warn" if text == "Output exists" else TONE.get(e.state)
+        tone = "err" if e.collision and e.state not in ("error", "done", "failed") else "warn" if text == "Output exists" else TONE.get(e.state)
         dim = e.state in ("error", "failed", "skipped", "pending")
         for i, c in enumerate(row):
             col = None

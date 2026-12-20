@@ -300,3 +300,52 @@ def test_diff_lines_format():
          "changed": {"count": 1, "items": [{"key": "A,y", "fields": ["source", "translation"]}]}, "unchanged": 1185}
     assert diff_lines(d) == ["1 new · 1 changed · 1 removed · 1,185 unchanged", "+ A,x", "~ A,y (source, translation)", "- A,z"]
     assert diff_lines({"error": "boom"}) == ["Could not compare: boom"]
+
+
+# ---- review F2 / F4
+def _two_langs(tmp_path):
+    root = tmp_path / "Game"
+    for lang, tr in (("fr", "Bonjour"), ("de", "Hallo")):
+        (root / lang).mkdir(parents=True)
+        (root / lang / "Game.csv").write_text(f"Namespace,Key,Source,Translation,SourceLocation\nUI,g,Hello,{tr},\n", encoding="utf-8")
+    return root
+
+
+def test_gui_cross_root_collision_flagged_and_not_run(ctl, tmp_path):
+    root = _two_langs(tmp_path)
+    other = tmp_path / "other"; other.mkdir()
+    (other / "Game.csv").write_text("Namespace,Key,Source,Translation,SourceLocation\nUI,g,Hello,Hi,\n", encoding="utf-8")
+    ok = tmp_path / "ok"; ok.mkdir()
+    (ok / "Solo.csv").write_text("Namespace,Key,Source,Translation,SourceLocation\nUI,g,Hello,Hi,\n", encoding="utf-8")
+    out = tmp_path / "out"
+    ctl.open_paths([str(root / "fr"), str(root / "de"), str(ok)]); assert ctl.wait_idle()
+    ctl.set_options(opts(output_mode="folder", output_dir=str(out)))
+    from app.ui.file_model import status_text
+    fr, de = (ctl.model.entries[str(root / l / "Game.csv")] for l in ("fr", "de"))
+    assert status_text(fr).startswith("Output collides with") and status_text(de).startswith("Output collides with")
+    assert "Game.csv" in status_text(fr)
+    assert ctl.convert() and ctl.wait_idle()
+    assert fr.state != "done" and de.state != "done"
+    assert not (out / "Game.po").exists() and (out / "Solo.po").is_file()
+    assert ctl.last_summary == "Converted 1 file. 0 problems."
+
+
+def test_collision_clears_when_mode_changes(ctl, tmp_path):
+    root = _two_langs(tmp_path)
+    ctl.open_paths([str(root / "fr"), str(root / "de")]); assert ctl.wait_idle()
+    ctl.set_options(opts(output_mode="folder", output_dir=str(tmp_path / "o")))
+    assert all(e.collision for e in ctl.model.entries.values())
+    ctl.set_options(opts())
+    assert not any(e.collision for e in ctl.model.entries.values())
+
+
+def test_tilde_output_dir_hits_overwrite_guard(ctl, samples_copy, tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "o").mkdir()
+    (tmp_path / "o" / "sample.po").write_text("KEEP", encoding="utf-8")
+    ctl.open_paths([str(samples_copy / "sample.csv")]); assert ctl.wait_idle()
+    ctl.set_options(opts(output_mode="folder", output_dir="~/o"))
+    e = next(iter(ctl.model.entries.values()))
+    assert e.output_exists and e.output == str(tmp_path / "o" / "sample.po")
+    assert not ctl.convert()
+    assert (tmp_path / "o" / "sample.po").read_text() == "KEEP"
