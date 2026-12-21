@@ -95,7 +95,7 @@ jobs:
         uses: ncipollo/release-action@v1
         with:
           tag: ${{ github.ref_name }}
-          name: CSV→JSON Release ${{ github.ref_name }}
+          name: Unreal Localization Tool ${{ github.ref_name }}
           body: Automated release including Linux AppImage, Windows .exe, and macOS binary
           artifacts: release/*
           token: ${{ secrets.GH_PAT }} # Fine-grained token with Contents: Read & Write + Actions: Read & Write

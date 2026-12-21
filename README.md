@@ -8,7 +8,15 @@ Convert CSV localization files to Unreal .po files and back. Desktop app for Lin
 
 ## Download
 
-Grab the latest build for your OS from the [Releases page](https://github.com/jeremy-mccarty/unreal-loc-tool/releases/latest): Linux, Windows or macOS. No Python needed.
+Grab the latest build from the [Releases page](https://github.com/jeremy-mccarty/unreal-loc-tool/releases/latest). No Python needed.
+
+| OS | File | To run |
+|---|---|---|
+| Linux (x86_64) | `UnrealLocTool-Linux.AppImage` | `chmod +x UnrealLocTool-Linux.AppImage`, then `./UnrealLocTool-Linux.AppImage` |
+| Windows | `UnrealLocTool.exe` | Double-click. The build is unsigned: if SmartScreen warns, choose **More info** > **Run anyway**. |
+| macOS (Apple Silicon) | `UnrealLocTool-macOS` | `chmod +x UnrealLocTool-macOS`, `xattr -d com.apple.quarantine UnrealLocTool-macOS` (the build is unsigned), then `./UnrealLocTool-macOS` |
+
+On Linux, the AppImage needs FUSE 2 (`libfuse2`, or `libfuse2t64` on Ubuntu 24.04+). If Qt reports that the xcb platform plugin cannot load, install `libxcb-cursor0`.
 
 ## Features
 
@@ -22,6 +30,17 @@ Grab the latest build for your OS from the [Releases page](https://github.com/je
 - Dark, keyboard-friendly desktop app (PySide6): drag in files or a folder, filter with chips, review problems, convert, see the exact command it ran.
 - JSON command line, MCP server and a loopback control channel for scripts and agents.
 
+## CSV format
+
+UTF-8 (with or without BOM), with a header row:
+
+```csv
+Namespace,Key,Source,Translation,SourceLocation
+LocalizedStrings,start_button,Start Game,Démarrer le jeu,/Game/Content/StringTables/ST_LocalizedStrings.ST_LocalizedStrings
+```
+
+`Namespace`, `Key`, `Source` and `Translation` are required; `SourceLocation` is optional. Quote any field that contains a comma, quote or line break. Rows with too many or too few fields are rejected with the line number.
+
 ## Usage
 
 **Desktop app**
@@ -30,7 +49,7 @@ Grab the latest build for your OS from the [Releases page](https://github.com/je
 2. Check or uncheck files in the list. The filter chips and filter box narrow the list.
 3. Select a row to see its details and the diff against the existing output.
 4. Problems (invalid or duplicate keys, untranslated rows) show in the Problems dock.
-5. Choose the output folder, then click **Convert**. Click **Stop** to end a run early.
+5. Output is written next to each source file by default; choose one output folder instead if you like. Click **Convert** (Ctrl+Return). Click **Stop** to end a run early.
 6. **Preview** (Ctrl+3; panel below the file list, drag its top edge to resize) shows the selected file's source text read-only; **Ctrl+Shift+F** searches it (F3 / Shift+F3 step through matches), View > Word Wrap wraps long lines.
 7. **Show as command** (Ctrl+Shift+C copies it) displays the exact CLI command for the current selection.
 
@@ -58,8 +77,6 @@ python -m app.main
 ```
 
 CLI/agents only (no Qt): `pip install -r requirements.txt`, then `python -m app.cli ...`.
-
-On Linux, if Qt reports that the xcb platform plugin cannot load, install `libxcb-cursor0` (`sudo apt install libxcb-cursor0`).
 
 ## Test
 
